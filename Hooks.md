@@ -1,0 +1,91 @@
+# Hooks
+
+All 8 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, for every tool call in the session, regardless of which skill or agent issued it.
+
+## SessionStart
+
+### check-installed.mjs
+
+**What it is:** Checks, at the start of a session, whether the hean-harness environment is installed on this machine and whether the shell alias that loads its rules and system prompt is still present in the startup file.
+
+**Problem it solves:** A session started with a plain `claude` (no alias) silently loses the rules and system prompt with no indication anything is missing — the session just runs in a degraded state.
+
+**When it's used:** Every `SessionStart` event, automatically, in every session.
+
+**How it's enforced:** Read-only and non-blocking — it prints a message naming what's missing (not installed, or alias not found) and the exact command to fix it, then always exits 0. It never fails or alters a session on its own.
+
+## PreToolUse — Bash
+
+### git-add-force-guard.mjs
+
+**What it is:** Blocks `git add -f` / `git add --force`.
+
+**Problem it solves:** `.gitignore` entries are a deliberate team decision; force-adding a file past them is easy to do by accident (e.g. when a command fails and `-f` looks like the fix) and puts something back that was deliberately excluded.
+
+**When it's used:** Every Bash tool call, automatically — it scans all `&&`/`||`/`;`/`|`/newline-separated command segments for a `git add` carrying `-f`/`--force` (including bundled short flags).
+
+**How it's enforced:** Hard deny — the tool call is refused outright with no bypass, and the user must be asked before any force-add.
+
+### flow-description-gate.mjs
+
+**What it is:** Blocks a commit of staged Salesforce Flow metadata (`*.flow-meta.xml`) until the Flow's description has been checked for a dated change-log entry covering the staged change.
+
+**Problem it solves:** Flow description change-logs go stale silently — nothing else catches a Flow edit that never got a corresponding dated entry.
+
+**When it's used:** Automatically, on any `git commit` where the target repository has staged Flow files whose diff hash doesn't match the last diff this gate recorded as checked. Also fires if a command stages Flow files and commits in the same call, since the gate can't see files a command stages itself.
+
+**How it's enforced:** Hard deny, pointing at the `flow-description-comment` skill (see [[Skills]]) to add the entry; that skill re-stages the files and records the diff hash via `--mark-verified`, so the retried commit passes.
+
+### commit-message-gate.mjs
+
+**What it is:** Refuses a `git commit -m` subject that doesn't match `@WORK-ID: Capitalised imperative summary` (optionally `-XX` team suffix, optionally a `[Sonar]` tag).
+
+**Problem it solves:** A commit subject with no work-item reference can't be traced back to what asked for the change once the diff is the only record left.
+
+**When it's used:** Automatically, on every `git commit` whose message is given literally on the command line, and only in a repository whose saved commit-format choice is "on" — a repository with no saved choice (including every repository setup never ran in) passes every subject.
+
+**How it's enforced:** Hard deny with the required pattern and examples in the refusal. Paired with the `commit-format` skill (turns the per-repo choice on/off, see [[Skills]]) and the `commit-message-format` rule (documents the same pattern, see [[Domain Conventions]]); `assets/githooks/commit-msg` repeats the identical check for commits typed outside Claude Code.
+
+### org-write-gate.mjs
+
+**What it is:** Refuses an `sf`/`sfdx` command, or the project's Jenkins pre/post-deploy script, that writes to a Salesforce org not saved as a place agents may deploy to.
+
+**Problem it solves:** The CLI's default org is a per-machine setting a developer can point elsewhere and forget to change back, and nothing in the command text shows which org it will actually hit — a text-only instruction can't catch that; only a gate reading the resolved target org can.
+
+**When it's used:** Automatically, on any Bash call containing a recognized org-writing command (deploy, source delete, `apex run`, data create/update/delete/upsert, permset assignment, community publish, package install, agent activate/deactivate, sandbox/scratch delete). Queries, retrieves, describes, test runs, `deploy validate`, and `--dry-run` are never checked.
+
+**How it's enforced:** Hard deny when no roles are saved for the project, when the resolved org has no saved role or isn't marked a deploy target, or when the org can't be read from the command text (e.g. a shell variable). Paired with the `org-roles` skill (saves the roles, see [[Skills]]) and the `org-roles` rule (documents discovery, see [[Domain Conventions]]).
+
+### commit-approval-gate.mjs
+
+**What it is:** Refuses `git commit`, `git push`, or `git reset` unless the user has actually approved a commit for the current turn.
+
+**Problem it solves:** A commit made without the user seeing the change first turns "review before it's recorded" into "review what's already recorded" — which in practice gets skipped.
+
+**When it's used:** Automatically, on every `commit`/`push`/`reset` call, checked against session state (the user's latest prompt, the saved machine-wide dev-mode/commit preference, or an open subagent-driven "no commits" run's own per-task review) that `commit-lifecycle-events.mjs` records.
+
+**How it's enforced:** Hard deny when none of those conditions grant approval for this turn; also denies `push` and `reset --hard` while a "no commits" subagent-driven run still has per-task commits waiting to be undone. Paired with the `start-implementation`/`finish-implementation` skills and the `implementation-commits` rule (see [[Skills]] and [[Global Rules]]).
+
+### git-identity-guard.mjs
+
+**What it is:** Refuses a `git config` that sets or removes `user.email` to a value not on the repository's GPG signing key, and refuses a `git push` that would send a commit whose committer email isn't on that key.
+
+**Problem it solves:** GitHub marks a signed commit verified only when the committer email is a UID on the signing key; a repository requiring verified signatures rejects the push outright — by which point the commits already exist and need rewriting. The usual trigger is a `user.email` change in the shared `~/.gitconfig`, which breaks every repository and worktree on the machine at once.
+
+**When it's used:** Automatically, on every `git config`/`git push` call, but only in a repository that actually signs commits with OpenPGP (`commit.gpgsign` true, `user.signingkey` set, `gpg.format` unset or `openpgp`).
+
+**How it's enforced:** Hard deny, listing exactly which commits fail and a concrete repair (amend, `rebase --exec`, or a manual fix when a merge is in range). It never blocks on its own failure to read the key.
+
+## PostToolUse (matcher: AskUserQuestion) and UserPromptSubmit
+
+### commit-lifecycle-events.mjs
+
+**What it is:** Records the session state that `commit-approval-gate.mjs` reads to decide whether a commit is approved — a new user message ends the prior turn's approval or grants one when it asks for a commit; an `AskUserQuestion` answer to the two implementation questions updates the saved machine-wide preference and can start an implementation run.
+
+**Problem it solves:** The approval gate needs to know, at commit time, whether the user asked for this specific commit or already set a standing preference — that has to be captured as it happens, in-session, before the gate needs it.
+
+**When it's used:** Automatically, on every user prompt and every `AskUserQuestion` response, in every session.
+
+**How it's enforced:** It never blocks anything itself — it is the write side of the state `commit-approval-gate.mjs` reads and enforces.
+
+**Out of scope:** `flow-description-gate.mjs` and `commit-message-gate.mjs` reference a companion non-hook file, `assets/githooks/commit-msg`, which enforces the same commit-subject pattern for commits made outside Claude Code — not itself a Claude Code hook, so not listed above as one; see the `commit-format` entry on [[Skills]].
