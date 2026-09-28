@@ -4,42 +4,42 @@ Four subagents ship with hean-harness, all Sonnet-model, `level: 2`. None are sp
 
 ### apex-tester
 
-**What it is:** Apex coverage orchestration specialist. Detects changed files from the current branch's working tree only, builds a metadata manifest including the transitive Apex dependency graph of every target class, deploys it with `sf project deploy start --manifest` (never `--source-dir`), runs the project's own `.claude/scripts/coverage.sh`, and either confirms 100% coverage or produces implementation-ready per-class test plans ("Plan Mode") for delegation.
+| Field | Detail |
+|---|---|
+| What it is | Apex coverage orchestration specialist. Detects changed files from the current branch's working tree only, builds a metadata manifest including the transitive Apex dependency graph of every target class, deploys it with `sf project deploy start --manifest` (never `--source-dir`), runs the project's own `.claude/scripts/coverage.sh`, and either confirms 100% coverage or produces implementation-ready per-class test plans ("Plan Mode") for delegation. |
+| Problem it solves | Ad hoc coverage work — detecting "changed" via branch comparison instead of the working tree, deploying with `--source-dir`, or inventing which lines are probably uncovered — corrupts both deployment scope and the resulting test plan. The agent's protocol forbids guessing at every one of those steps; every claim must trace to actual command output. |
+| When it's used | Spawned automatically, in parallel with `lwc-tester`, by `/hean-harness:test-changed` once its own scope resolution (Phase 5) finds Apex classes or test classes in the change set. Also dispatched directly by name via the Agent/Task tool when a user or session wants Apex coverage checked or completed outside that flow. |
+| How it's enforced | Nothing forces it to be picked — dispatch is either `test-changed`'s Phase 7 logic or an explicit call. Once running, its own file enforces the internal behavior hard: manifest-only deploys, working-tree-only scope detection, no coverage guessing, and a 3-consecutive-failure circuit breaker that stops rather than retries. |
 
-**Problem it solves:** Ad hoc coverage work — detecting "changed" via branch comparison instead of the working tree, deploying with `--source-dir`, or inventing which lines are probably uncovered — corrupts both deployment scope and the resulting test plan. The agent's protocol forbids guessing at every one of those steps; every claim must trace to actual command output.
-
-**When it's used:** Spawned automatically, in parallel with `lwc-tester`, by `/hean-harness:test-changed` once its own scope resolution (Phase 5) finds Apex classes or test classes in the change set. Also dispatched directly by name via the Agent/Task tool when a user or session wants Apex coverage checked or completed outside that flow.
-
-**How it's enforced:** Nothing forces it to be picked — dispatch is either `test-changed`'s Phase 7 logic or an explicit call. Once running, its own file enforces the internal behavior hard: manifest-only deploys, working-tree-only scope detection, no coverage guessing, and a 3-consecutive-failure circuit breaker that stops rather than retries.
 
 ### developer
 
-**What it is:** General Salesforce DX implementation specialist. Reads the applicable rule file for the artifact type (Apex, LWC, or Flow conventions) before touching it, explores existing patterns first, implements the smallest viable diff, and runs `lsp_diagnostics` plus fresh test output — and, after tests pass, static analysis — before calling anything done.
+| Field | Detail |
+|---|---|
+| What it is | General Salesforce DX implementation specialist. Reads the applicable rule file for the artifact type (Apex, LWC, or Flow conventions) before touching it, explores existing patterns first, implements the smallest viable diff, and runs `lsp_diagnostics` plus fresh test output — and, after tests pass, static analysis — before calling anything done. |
+| Problem it solves | Skipping exploration produces code that diverges from codebase patterns (naming, error handling, imports), and that divergence compounds across files until the changeset needs a rewrite; declaring success before a fresh build/test run erodes trust in the agent's output. The protocol makes exploration and verification mandatory steps, not suggestions. |
+| When it's used | No skill in this plugin spawns `developer` automatically — every dispatch found in the skill set is explicit, by name, via the Agent/Task tool, for an implementation task. |
+| How it's enforced | Picked only by explicit dispatch. Internally, it must read the relevant rule file(s) — `apex-naming-conventions`, `sfcore-apex-pattern`, `apex-test-conventions`, `lwc-conventions`, `flow-conventions` — before writing any artifact, must stay off `integration`/`release`/`master`, and can only commit as far as `implementation-commits.md` allows; an attempted commit outside that is what the `commit-approval-gate` hook actually blocks, independent of the agent's own intent. |
 
-**Problem it solves:** Skipping exploration produces code that diverges from codebase patterns (naming, error handling, imports), and that divergence compounds across files until the changeset needs a rewrite; declaring success before a fresh build/test run erodes trust in the agent's output. The protocol makes exploration and verification mandatory steps, not suggestions.
-
-**When it's used:** No skill in this plugin spawns `developer` automatically — every dispatch found in the skill set is explicit, by name, via the Agent/Task tool, for an implementation task.
-
-**How it's enforced:** Picked only by explicit dispatch. Internally, it must read the relevant rule file(s) — `apex-naming-conventions`, `sfcore-apex-pattern`, `apex-test-conventions`, `lwc-conventions`, `flow-conventions` — before writing any artifact, must stay off `integration`/`release`/`master`, and can only commit as far as `implementation-commits.md` allows; an attempted commit outside that is what the `commit-approval-gate` hook actually blocks, independent of the agent's own intent.
 
 ### lwc-tester
 
-**What it is:** LWC Jest test specialist. Determines in-scope components (user-named, or changed/new components detected from the working tree), reads every path-scoped rule for those directories, removes a defined list of test anti-patterns, and drives coverage to exactly 100% across statements, branches, functions, and lines.
+| Field | Detail |
+|---|---|
+| What it is | LWC Jest test specialist. Determines in-scope components (user-named, or changed/new components detected from the working tree), reads every path-scoped rule for those directories, removes a defined list of test anti-patterns, and drives coverage to exactly 100% across statements, branches, functions, and lines. |
+| Problem it solves | A passing assertion that proves nothing (`expect(element).toBeTruthy()`) or an `istanbul ignore` comment used to hit 100% creates false confidence, which is worse than an honest coverage gap. The agent's constraints forbid both outright and require every new or modified test to validate real, observable behavior. |
+| When it's used | Spawned automatically, in parallel with `apex-tester`, by `/hean-harness:test-changed` when scope resolution finds LWC components or test files in the change set — including components pulled in only transitively, via a changed Flow's referenced components or an Apex call-stack chain ending in an `@AuraEnabled` method. Also dispatched directly by name for coverage work outside that flow. |
+| How it's enforced | Same picking mechanism as `apex-tester` — `test-changed`'s logic or explicit dispatch, no hook involved. Internally it carries its own 3-attempt circuit breaker (escalate to the user rather than retry indefinitely) and a hard scope rule: never expand testing beyond the user-specified or branch-detected component list, even to "obviously related" components. |
 
-**Problem it solves:** A passing assertion that proves nothing (`expect(element).toBeTruthy()`) or an `istanbul ignore` comment used to hit 100% creates false confidence, which is worse than an honest coverage gap. The agent's constraints forbid both outright and require every new or modified test to validate real, observable behavior.
-
-**When it's used:** Spawned automatically, in parallel with `apex-tester`, by `/hean-harness:test-changed` when scope resolution finds LWC components or test files in the change set — including components pulled in only transitively, via a changed Flow's referenced components or an Apex call-stack chain ending in an `@AuraEnabled` method. Also dispatched directly by name for coverage work outside that flow.
-
-**How it's enforced:** Same picking mechanism as `apex-tester` — `test-changed`'s logic or explicit dispatch, no hook involved. Internally it carries its own 3-attempt circuit breaker (escalate to the user rather than retry indefinitely) and a hard scope rule: never expand testing beyond the user-specified or branch-detected component list, even to "obviously related" components.
 
 ### sfdx-deployer
 
-**What it is:** Manifest-driven Salesforce metadata deployment specialist, scoped to changed components only. Its entire protocol is: refresh the branch's manifest by running the `branch-manifest` skill (never hand-build a package.xml), resolve the target org per `org-roles.md`, deploy once with `sf project deploy start --manifest ... --ignore-conflicts`, and report — no retries, no test execution, no deploy-history file.
+| Field | Detail |
+|---|---|
+| What it is | Manifest-driven Salesforce metadata deployment specialist, scoped to changed components only. Its entire protocol is: refresh the branch's manifest by running the `branch-manifest` skill (never hand-build a package.xml), resolve the target org per `org-roles.md`, deploy once with `sf project deploy start --manifest ... --ignore-conflicts`, and report — no retries, no test execution, no deploy-history file. |
+| Problem it solves | A per-story manifest deployed as found silently omits components added to the branch after that manifest was last written, so a "succeeded" deploy leaves real work out of the org; a package.xml hand-built from one `git diff` misses both committed changes and untracked files. Re-running `branch-manifest` immediately before every deploy closes both gaps. |
+| When it's used | No skill in this plugin spawns `sfdx-deployer` automatically — it is dispatched explicitly by name when a user or session wants the current branch's changes pushed to an org. |
+| How it's enforced | Picked only by explicit dispatch. Internally, it can only build its manifest by invoking the `branch-manifest` skill — never writing XML by hand or deleting a file under `.claude/manifest/` — and the deploy itself still passes through the `org-write-gate` hook regardless of the agent's own scope discipline; if the gate refuses, the agent must report that refusal word for word and stop rather than work around it. |
 
-**Problem it solves:** A per-story manifest deployed as found silently omits components added to the branch after that manifest was last written, so a "succeeded" deploy leaves real work out of the org; a package.xml hand-built from one `git diff` misses both committed changes and untracked files. Re-running `branch-manifest` immediately before every deploy closes both gaps.
-
-**When it's used:** No skill in this plugin spawns `sfdx-deployer` automatically — it is dispatched explicitly by name when a user or session wants the current branch's changes pushed to an org.
-
-**How it's enforced:** Picked only by explicit dispatch. Internally, it can only build its manifest by invoking the `branch-manifest` skill — never writing XML by hand or deleting a file under `.claude/manifest/` — and the deploy itself still passes through the `org-write-gate` hook regardless of the agent's own scope discipline; if the gate refuses, the agent must report that refusal word for word and stop rather than work around it.
 
 **Scope note:** no skill in this plugin spawns `developer` or `sfdx-deployer` automatically — both are explicit-dispatch only.
