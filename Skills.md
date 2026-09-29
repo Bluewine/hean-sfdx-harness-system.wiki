@@ -34,16 +34,25 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### setup
 | Field | Detail |
 |---|---|
-| What it is | Installs the whole hean-harness environment into a repository — rules, memories, agents, status line, shell alias, task-tools setting, auto-update — and records every change for uninstall. |
+| What it is | Installs the whole hean-harness environment into a repository — rules, memories, agents, status line, shell alias, task-tools setting, Opus advisor, auto-update — and records every change for uninstall. |
 | Problem it solves | Rule files, memories, and the status line can't be carried by a plugin natively and have no other way to reach a project; without an installer each needs manual copying. |
 | When it's used | Explicit user request, once per machine/repository (`/hean-harness:setup`), and again after an update to refresh installed copies. |
 | How it's enforced | Model-invoked by description; always shows a dry run and asks before changing anything. |
+
+**Advisor step.** Setup turns on Claude Code's advisor with Opus by writing two keys to `~/.claude/settings.json`; the change takes effect from the next session.
+
+- `env.CLAUDE_CODE_ENABLE_EXPERIMENTAL_ADVISOR_TOOL = "1"` only skips Anthropic's server-side on/off switch for the advisor. It does not choose a model, and it is not in Anthropic's published documentation, so a later Claude Code version can rename or drop it.
+- `advisorModel = "opus"` chooses the advisor model.
+- The advisor works only on the Anthropic API.
+- Claude Code refuses an advisor less capable than the main model, so a user whose main model is Fable runs without one.
+- `/advisor off` turns the advisor off in a session.
+- Uninstall removes both keys and restores any value the user had before setup replaced it.
 
 
 ### uninstall
 | Field | Detail |
 |---|---|
-| What it is | Reverses every change setup made — shell alias, copied rules/memories, the repo's `.claude` folder, `.mcp.json` — then uninstalls the plugin itself. |
+| What it is | Reverses every change setup made — shell alias, copied rules/memories, settings.json keys (restoring any earlier value), the repo's `.claude` folder, `.mcp.json` — then uninstalls the plugin itself. |
 | Problem it solves | An installer with no matching uninstaller leaves permanent, hard-to-trace changes on a machine someone wants fully clean. |
 | When it's used | Explicit user request only (`/hean-harness:uninstall`). |
 | How it's enforced | Model-invoked by description; always shows what would be reversed and asks first. |

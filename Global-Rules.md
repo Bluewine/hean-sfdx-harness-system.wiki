@@ -1,6 +1,8 @@
 # Global Rules
 
-These 9 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 9 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, commits, and replies. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]].
+These 9 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 9 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, and commits. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]].
+
+How Claude shapes its replies is not a rule file. The communication protocol (response shape, how to explain a mechanism or a change, what to surface, background-job markers `result:`, `needs input:` and `failed:`, and the auto-mode bias) sits at the top of the global system prompt, `plugins/hean-harness/assets/system-prompt/global-system-prompt.txt`, followed by the earlier system-prompt rules; lines that repeated or conflicted were merged into one. The `claude` alias that setup adds loads that system prompt, so a session started without the alias runs without the communication protocol. The former rule file survives only as `communication-protocol.mdx`, a backup setup never installs.
 
 None of these 9 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session; that is the only enforcement mechanism for the other 8 — nothing mechanically checks that a reply or a file actually followed the rule.
 
@@ -34,16 +36,6 @@ None of these 9 rules is backed by a hook, with one exception noted below. A rul
 | How it's enforced | Rule-file only. Nothing mechanically counts lines or checks a CLAUDE.md against this rule. |
 
 
-### communication-protocol.md
-
-| Field | Detail |
-|---|---|
-| What it is | The full messaging convention for every reply — response shape, how to explain a mechanism or a change, what to surface versus withhold, background-job reporting markers (`result:`, `needs input:`, `failed:`), and an auto-mode bias toward continuing work over stopping to ask. |
-| Problem it solves | Without a fixed protocol, replies vary in length and structure session to session, narrate the reasoning process instead of stating results, or bury a genuinely new finding inside routine status text where it's easy to miss. |
-| When it's used | Continuously, every reply in every session — not triggered by a single action. |
-| How it's enforced | Rule-file only. No hook inspects reply text. |
-
-
 ### implementation-commits.md
 
 | Field | Detail |
@@ -62,6 +54,16 @@ None of these 9 rules is backed by a hook, with one exception noted below. A rul
 | Problem it solves | Stray `---` separators and trailing blank lines are easy to introduce during an edit and make meta-files inconsistent to diff and to parse. |
 | When it's used | After creating or editing any CLAUDE.md, rule, skill, agent, or memory file. |
 | How it's enforced | Rule-file only, no hook. |
+
+
+### no-commit-attribution-trailers.md
+
+| Field | Detail |
+|---|---|
+| What it is | Forbids every generated trailer naming the assistant, model, session or tool in a git commit message — `Co-Authored-By: Claude ...`, `Claude-Session: <url>`, and any trailer name it does not list. It overrides a system reminder that supplies attribution lines, never asks whether one particular trailer is wanted, and never tells a subagent to add one. Pull request descriptions keep the reminder's line unless the user says otherwise, and a trailer already in a pushed commit stays. |
+| Problem it solves | Harness system reminders supply attribution trailers and present them as required, so without an overriding rule every commit picks one up. A commit message carries the work item reference and the description of the change, nothing else. The rule replaces a project memory that applied only in the repository setup ran for; as a global rule it applies in every repository on the machine. |
+| When it's used | Whenever a git commit message is written, in every repository. |
+| How it's enforced | Rule-file only. No hook inspects commit messages for trailers. |
 
 
 ### skill-frontmatter-description-style.md
