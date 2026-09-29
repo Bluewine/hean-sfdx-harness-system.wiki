@@ -25,7 +25,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### org-roles
 | Field | Detail |
 |---|---|
-| What it is | Shows each logged-in Salesforce org with its saved role (development/pipeline/research/production) and the CLI default, and saves the user-confirmed role and deploy permission. |
+| What it is | Shows each logged-in Salesforce org with its saved role (development/pipeline/research/production) and the CLI default, and saves the user-confirmed role and deploy permission. The roles are saved in the main checkout's `.claude/hean-harness.json`, which every linked worktree of the repository reads and writes, the same way Claude Code keeps `settings.local.json` in the main checkout. |
 | Problem it solves | Without a saved, per-org record of which org is safe to deploy to, the org write gate has nothing to check a write against. |
 | When it's used | Both — explicit request (`/hean-harness:org-roles`) to set up or check roles, and read automatically by other skills/hooks (`org-write-gate.mjs`, `jenkins-pre-post-deploy`, the plan-mode research rule) before any org write. |
 | How it's enforced | Model-invoked by description for the interactive flow; the saved data is enforced elsewhere by `org-write-gate.mjs`, which refuses any org write until roles are saved. |
@@ -62,6 +62,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 - **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
 - **Kept:** the user's own rules and memories, new agent memory files, `settings.local.json`, `.claude/worktrees/`, `.claude/manifest/`, and any file git tracks. Uninstall never enters `.claude/manifest/` or `.claude/worktrees/` and never follows symlinks, so untracked files in a worktree survive.
 - **Edited files:** setup records a fingerprint of each rule and memory file it copies. A rule or memory edited after setup is copied to `~/.claude/hean-harness/backups/` before it is deleted or restored, in the home folder and the repository alike.
+- **Setup run from a worktree:** setup also records the main checkout's `.claude` folder, so uninstall removes the main checkout's `.claude/hean-harness.json`, where the saved answers live.
 - **Installs made before 0.1.31:** those have no recorded fingerprint, so uninstall compares each file with the plugin's own copy instead. A file the user never touched but a plugin update changed can therefore get one extra backup.
 
 
@@ -70,7 +71,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### commit-format
 | Field | Detail |
 |---|---|
-| What it is | Turns the `@WORK-ID: Summary` commit-subject requirement on or off for the current repository, installing or removing the commit-msg hook accordingly. |
+| What it is | Turns the `@WORK-ID: Summary` commit-subject requirement on or off for the current repository, installing or removing the commit-msg hook accordingly. The answer is saved in the main checkout's `.claude/hean-harness.json`, so every linked worktree of the repository uses the same one. |
 | Problem it solves | Some teams want every commit traceable to a work item and some don't, so the requirement itself has to be a per-repository switch rather than a fixed rule. |
 | When it's used | Explicit user request (`/hean-harness:commit-format on\|off\|status`); also asked once automatically the first time `setup` runs in a repository. |
 | How it's enforced | Model-invoked by description; the format itself, once on, is enforced by `commit-message-gate.mjs` and an installed `commit-msg` git hook — not by this skill. See [[Hooks]]. |

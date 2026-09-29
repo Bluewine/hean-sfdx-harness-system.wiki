@@ -1,6 +1,6 @@
 # Hooks
 
-All 8 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, for every tool call in the session, regardless of which skill or agent issued it.
+All 9 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
 
 ## SessionStart
 
@@ -12,6 +12,18 @@ All 8 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A h
 | Problem it solves | A session started with a plain `claude` (no alias) silently loses the rules and system prompt with no indication anything is missing — the session just runs in a degraded state. |
 | When it's used | Every `SessionStart` event, automatically, in every session. |
 | How it's enforced | Read-only and non-blocking — it prints a message naming what's missing (not installed, or alias not found) and the exact command to fix it, then always exits 0. It never fails or alters a session on its own. |
+
+
+## SessionStart and SessionEnd
+
+### worktree-share.mjs
+
+| Field | Detail |
+|---|---|
+| What it is | Inside a linked git worktree, turns the worktree's git-ignored `.mcp.json`, agent memory files (`.claude/agent-memory/<agent>/*`) and installed rules (`.claude/rules/*.md`) into symlinks to the main checkout's files, so a write in either place changes one file. A file that exists only in the worktree moves to the main checkout; an identical copy becomes a link after a backup. |
+| Problem it solves | `git worktree add` checks out committed files only, so a new worktree starts without the ignored files setup and the agents keep in the main checkout, and anything written there stays behind when the worktree is removed. |
+| When it's used | Automatically, at every `SessionStart` and `SessionEnd` inside a linked worktree; it covers only worktrees where a Claude Code session starts or ends. At session end it links and moves silently. At session start it also lists every file whose two copies differ, and says so when the worktree still has its own old `.claude/hean-harness.json`, which is no longer read. |
+| How it's enforced | Never blocks and never fails a session. When two copies differ it changes nothing; the session-start message tells Claude to ask, per file, "Merge", "Keep worktree copy" or "Keep main copy", and to apply the answer with `scripts/worktree-share.mjs resolve --file <file> --keep worktree\|main\|merged [--merged-from <file>]`, which saves the replaced copy to `~/.claude/hean-harness/backups/`. It skips files git tracks, files under a symlinked folder, and the user's own symlinks; `.sf/config.json` is not shared. The same script also has `status` (list each shared file and what would happen) and `sync` (link what can be linked, list what differs). |
 
 
 ## PreToolUse — Bash
@@ -53,7 +65,7 @@ All 8 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A h
 | What it is | Refuses an `sf`/`sfdx` command, or the project's Jenkins pre/post-deploy script, that writes to a Salesforce org not saved as a place agents may deploy to. |
 | Problem it solves | The CLI's default org is a per-machine setting a developer can point elsewhere and forget to change back, and nothing in the command text shows which org it will actually hit — a text-only instruction can't catch that; only a gate reading the resolved target org can. |
 | When it's used | Automatically, on any Bash call containing a recognized org-writing command (deploy, source delete, `apex run`, data create/update/delete/upsert, permset assignment, community publish, package install, agent activate/deactivate, sandbox/scratch delete). Queries, retrieves, describes, test runs, `deploy validate`, and `--dry-run` are never checked. |
-| How it's enforced | Hard deny when no roles are saved for the project, when the resolved org has no saved role or isn't marked a deploy target, or when the org can't be read from the command text (e.g. a shell variable). Paired with the `org-roles` skill (saves the roles, see [[Skills]]) and the `org-roles` rule (documents discovery, see [[Domain Conventions]]). |
+| How it's enforced | Roles come from the main checkout's `.claude/hean-harness.json`, so inside a worktree the gate uses the roles saved in the main checkout. Hard deny when no roles are saved for the project, when the resolved org has no saved role or isn't marked a deploy target, or when the org can't be read from the command text (e.g. a shell variable). Paired with the `org-roles` skill (saves the roles, see [[Skills]]) and the `org-roles` rule (documents discovery, see [[Domain Conventions]]). |
 
 
 ### commit-approval-gate.mjs
