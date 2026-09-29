@@ -60,10 +60,10 @@ All 8 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A h
 
 | Field | Detail |
 |---|---|
-| What it is | Refuses `git commit`, `git push`, or `git reset` unless the user has actually approved a commit for the current turn. |
+| What it is | Refuses a `git commit` the user has not approved, and refuses `git push` and `git reset --hard` while a "no commits" subagent-driven run still has per-task commits to undo. Any other push or reset passes. |
 | Problem it solves | A commit made without the user seeing the change first turns "review before it's recorded" into "review what's already recorded" — which in practice gets skipped. |
 | When it's used | Automatically, on every `commit`/`push`/`reset` call, checked against session state (the user's latest prompt, the saved machine-wide dev-mode/commit preference, or an open subagent-driven "no commits" run's own per-task review) that `commit-lifecycle-events.mjs` records. |
-| How it's enforced | Hard deny when none of those conditions grant approval for this turn; also denies `push` and `reset --hard` while a "no commits" subagent-driven run still has per-task commits waiting to be undone. Paired with the `start-implementation`/`finish-implementation` skills and the `implementation-commits` rule (see [[Skills]] and [[Global Rules]]). |
+| How it's enforced | A commit passes when the saved preference is "commit per task", when the user's latest message asks for a commit, or during an open subagent-driven "no commits" run, whose task reviews read the commits; with no saved preference it is refused until the two implementation questions are answered. Otherwise it is a hard deny. It also denies `push` and `reset --hard` while a "no commits" subagent-driven run still has per-task commits waiting to be undone, until `/hean-harness:finish-implementation` undoes them and leaves every change unstaged in the working tree. Paired with the `start-implementation`/`finish-implementation` skills and the `implementation-commits` rule (see [[Skills]] and [[Global Rules]]). |
 
 
 ### git-identity-guard.mjs

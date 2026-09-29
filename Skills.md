@@ -16,7 +16,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### implementation-defaults
 | Field | Detail |
 |---|---|
-| What it is | Shows, clears, or sets the machine-wide implementation preference (dev mode: subagent-driven or main-session; commits: on or off) directly from a typed argument. |
+| What it is | Shows, clears, or sets the machine-wide implementation preference (dev mode: subagent-driven or main-session; commits: on or off) directly from a typed argument. The preference lives in `~/.claude/hean-harness/implementation.json` and applies in every repository; asking in chat (for example "switch to commit per task") and clicking the answer changes it too. |
 | Problem it solves | Without a way to change the saved preference directly, changing your mind would mean clearing it and re-triggering the two-question prompt. |
 | When it's used | Explicit user request, typed as `/hean-harness:implementation-defaults show\|clear\|commits on\|off\|mode subagent\|main`. |
 | How it's enforced | Explicit-call-only — `disable-model-invocation: true` in frontmatter, so it never fires from a description match. |
@@ -36,7 +36,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 |---|---|
 | What it is | Installs the whole hean-harness environment into a repository — rules, memories, agents, status line, shell alias, task-tools setting, Opus advisor, auto-update — and records every change for uninstall. |
 | Problem it solves | Rule files, memories, and the status line can't be carried by a plugin natively and have no other way to reach a project; without an installer each needs manual copying. |
-| When it's used | Explicit user request, once per machine/repository (`/hean-harness:setup`), and again after an update to refresh installed copies. |
+| When it's used | Explicit user request, once per machine/repository (`/hean-harness:setup`), and again after an update to refresh installed copies. A rerun reverts the previous install first, so a rule or memory edited since the last setup is copied to `~/.claude/hean-harness/backups/` before setup replaces it; setup does not print which files it backed up. |
 | How it's enforced | Model-invoked by description; always shows a dry run and asks before changing anything. |
 
 **Advisor step.** Setup turns on Claude Code's advisor with Opus by writing two keys to `~/.claude/settings.json`; the change takes effect from the next session.
@@ -52,10 +52,17 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### uninstall
 | Field | Detail |
 |---|---|
-| What it is | Reverses every change setup made — shell alias, copied rules/memories, settings.json keys (restoring any earlier value), the repo's `.claude` folder, `.mcp.json` — then uninstalls the plugin itself. |
+| What it is | Reverses every change setup made — shell alias, copied rules/memories, settings.json keys (restoring any earlier value), the plugin's own files in the repo's `.claude` folder, `.mcp.json` — then uninstalls the plugin itself. |
 | Problem it solves | An installer with no matching uninstaller leaves permanent, hard-to-trace changes on a machine someone wants fully clean. |
 | When it's used | Explicit user request only (`/hean-harness:uninstall`). |
 | How it's enforced | Model-invoked by description; always shows what would be reversed and asks first. |
+
+**What uninstall deletes in the repository's `.claude` folder.** Uninstall removes only the plugin's own files there; it no longer empties the folder.
+
+- **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
+- **Kept:** the user's own rules and memories, new agent memory files, `settings.local.json`, `.claude/worktrees/`, `.claude/manifest/`, and any file git tracks. Uninstall never enters `.claude/manifest/` or `.claude/worktrees/` and never follows symlinks, so untracked files in a worktree survive.
+- **Edited files:** setup records a fingerprint of each rule and memory file it copies. A rule or memory edited after setup is copied to `~/.claude/hean-harness/backups/` before it is deleted or restored, in the home folder and the repository alike.
+- **Installs made before 0.1.31:** those have no recorded fingerprint, so uninstall compares each file with the plugin's own copy instead. A file the user never touched but a plugin update changed can therefore get one extra backup.
 
 
 ## Development lifecycle
