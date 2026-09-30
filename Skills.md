@@ -36,7 +36,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 |---|---|
 | What it is | Installs the whole hean-harness environment into a repository — rules, memories, agents, status line, shell alias, task-tools setting, Opus advisor, auto-update — and records every change for uninstall. |
 | Problem it solves | Rule files, memories, and the status line can't be carried by a plugin natively and have no other way to reach a project; without an installer each needs manual copying. |
-| When it's used | Explicit user request, once per machine/repository (`/hean-harness:setup`), and again after an update to refresh installed copies. A rerun reverts the previous install first, so a rule or memory edited since the last setup is copied to `~/.claude/hean-harness/backups/` before setup replaces it; setup does not print which files it backed up. |
+| When it's used | Explicit user request, once per machine/repository (`/hean-harness:setup`), and again after an update to refresh installed copies. A rerun reverts the previous install first, so a rule or memory edited since the last setup is copied to `~/.claude/hean-harness/backups/` before setup replaces it; setup does not print which files it backed up. Run inside a linked git worktree, setup installs the project rules into the worktree's `.claude/rules/`; where those files are links to the main checkout's, it writes through them and updates the main checkout's rules too, and Claude says so before running it there. |
 | How it's enforced | Model-invoked by description; always shows a dry run and asks before changing anything. |
 
 **Advisor step.** Setup turns on Claude Code's advisor with Opus by writing two keys to `~/.claude/settings.json`; the change takes effect from the next session.
@@ -62,7 +62,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 - **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
 - **Kept:** the user's own rules and memories, new agent memory files, `settings.local.json`, `.claude/worktrees/`, `.claude/manifest/`, and any file git tracks. Uninstall never enters `.claude/manifest/` or `.claude/worktrees/` and never follows symlinks, so untracked files in a worktree survive.
 - **Edited files:** setup records a fingerprint of each rule and memory file it copies. A rule or memory edited after setup is copied to `~/.claude/hean-harness/backups/` before it is deleted or restored, in the home folder and the repository alike.
-- **Setup run from a worktree:** setup also records the main checkout's `.claude` folder, so uninstall removes the main checkout's `.claude/hean-harness.json`, where the saved answers live.
+- **Setup run from a worktree:** setup also records the main checkout's `.claude` folder, so uninstall removes the main checkout's `.claude/hean-harness.json`, where the saved answers live, and its report says which folder entry is the main checkout.
 - **Installs made before 0.1.31:** those have no recorded fingerprint, so uninstall compares each file with the plugin's own copy instead. A file the user never touched but a plugin update changed can therefore get one extra backup.
 
 
