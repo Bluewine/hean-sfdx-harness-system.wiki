@@ -10,8 +10,8 @@ None of these 10 rules is backed by a hook, with one exception noted below. A ru
 
 | Field | Detail |
 |---|---|
-| What it is | The convention for writing the prompt handed to any agent spawned via the Agent tool. Core rule: provide the goal, never the implementation. |
-| Problem it solves | An agent with its own `<Investigation_Protocol>` owns its own discovery process. Pre-supplying a shell command, a file path, or a pre-resolved scope in the prompt overrides that process and produces a wrong result, even when the override was well-intentioned. |
+| What it is | The convention for writing the prompt handed to any agent spawned via the Agent tool. Core rule: give the goal and the targets already identified, and leave the method to the agent. A target is a file, component, class or directory named by the user, found by earlier work in the session, or listed in an approved plan, passed by path or by name when the agent's scope input takes names. Shell commands and CLI flags the agent would be told to run stay out. A command named only to forbid it ("never run `git checkout`") and a value a rule requires, such as the target org alias, are kept as context. Hand-off files the session wrote for the agent (a task brief, a report file, a diff package) are kept, and an approved plan a rule says to pass verbatim, or a dispatching skill's prompt template, is passed as written. When no target has been identified yet, the brief names none and the agent runs its own scope detection. |
+| Problem it solves | An agent with its own `<Investigation_Protocol>` or `<Scope_Determination>` runs its own commands and checks; a command or flag in the brief overrides that protocol and produces a wrong result, for example a test-runner invocation that skips the agent's own coverage setup. Targets are different: once the session has identified them, passing their paths saves the agent from rediscovering them. An earlier version banned every file path the user had not named, so agents re-derived scope the session already had. |
 | When it's used | Every time an agent is spawned via the Agent tool, in every project. |
 | How it's enforced | Rule-file only, no hook. |
 
