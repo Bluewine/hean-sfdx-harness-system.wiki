@@ -2,7 +2,7 @@
 
 **Status: pending — not yet written up.**
 
-This page is reserved for the 20 Salesforce domain-convention rules shipped at project scope (`plugins/hean-harness/assets/rules/project/` → installed only into the Salesforce repository where `/hean-harness:setup` runs, never into `~/.claude/rules/`). Unlike the 9 rules on [[Global Rules]], these govern Apex, LWC, Flow, and SLDS conventions rather than how Claude itself behaves. The plan is to split them into their own per-domain pages rather than one combined page, once that write-up happens.
+This page is reserved for the 20 Salesforce domain-convention rules shipped at project scope (`plugins/hean-harness/assets/rules/project/` → installed only into the Salesforce repository where `/hean-harness:setup` runs, never into `~/.claude/rules/`). Unlike the 10 rules on [[Global Rules]], these govern Apex, LWC, Flow, and SLDS conventions rather than how Claude itself behaves. A 21st project rule, `implementation-coverage.md`, is documented on [[Global Rules]] instead. The plan is to split them into their own per-domain pages rather than one combined page, once that write-up happens.
 
 Current inventory, by domain (source: `plugins/hean-harness/assets/rules/project/`):
 

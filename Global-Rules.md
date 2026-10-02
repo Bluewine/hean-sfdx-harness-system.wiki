@@ -1,10 +1,10 @@
 # Global Rules
 
-These 9 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 9 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, and commits. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]].
+These 10 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 10 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, and commits, and how it searches files. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]]. One project rule, `implementation-coverage.md`, is listed at the end of this page instead, because it governs how an implementation run finishes rather than how Salesforce code is written; it is not one of the 10.
 
 How Claude shapes its replies is not a rule file. The communication protocol (response shape, how to explain a mechanism or a change, what to surface, background-job markers `result:`, `needs input:` and `failed:`, and the auto-mode bias) sits at the top of the global system prompt, `plugins/hean-harness/assets/system-prompt/global-system-prompt.txt`, followed by the earlier system-prompt rules; lines that repeated or conflicted were merged into one. The `claude` alias that setup adds loads that system prompt, so a session started without the alias runs without the communication protocol. The former rule file survives only as `communication-protocol.mdx`, a backup setup never installs.
 
-None of these 9 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session; that is the only enforcement mechanism for the other 8 — nothing mechanically checks that a reply or a file actually followed the rule.
+None of these 10 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session; that is the only enforcement mechanism for the other 9 — nothing mechanically checks that a reply or a file actually followed the rule.
 
 ### agent-briefing-style.md
 
@@ -34,6 +34,16 @@ None of these 9 rules is backed by a hook, with one exception noted below. A rul
 | Problem it solves | A CLAUDE.md that restates what a capable reader could derive from the code becomes dead weight: it drifts from the source as the code changes, and it taxes every session's context budget whether or not anyone needed it. |
 | When it's used | Whenever creating or updating any CLAUDE.md file, in any project. |
 | How it's enforced | Rule-file only. Nothing mechanically counts lines or checks a CLAUDE.md against this rule. |
+
+
+### file-search.md
+
+| Field | Detail |
+|---|---|
+| What it is | Rules for every search for a file, a folder, or text inside files. Each search starts from the project root (the worktree's top folder inside a worktree) and covers the whole root, leaving out only `.git`, `node_modules` and `.claude/worktrees`. A session never `cd`s into a subfolder and changes directory only to a repository or worktree root. Before reporting that something does not exist, it runs the same search for a file known to exist, and a "not found" answer names the folder searched and the search used. After a hook or guard refuses a command because of its path, the session returns to the root and reruns the search with a root-relative path instead of rewriting the same command. |
+| Problem it solves | The working directory carries over to every later command in a session. One `cd` into a subfolder such as `force-app/main/default` silently narrows every later search to that subfolder, so a file elsewhere in the repository, such as a permission set under `force-app/main/custom-features/`, gets reported as not tracked. The check against a known file catches a search that returns nothing because it is broken. |
+| When it's used | Before every file, folder or text search, in every repository. |
+| How it's enforced | Rule-file only. No hook checks the working directory or the scope of a search. |
 
 
 ### implementation-commits.md
@@ -95,3 +105,14 @@ None of these 9 rules is backed by a hook, with one exception noted below. A rul
 | When it's used | Creating or editing any file under those meta-file paths. |
 | How it's enforced | Rule-file only, no hook. |
 
+
+## Project rule listed here
+
+### implementation-coverage.md
+
+| Field | Detail |
+|---|---|
+| What it is | A project rule, not a global one: it ships at `plugins/hean-harness/assets/rules/project/` and setup installs it only into the Salesforce repository where it runs. When an implementation run creates or changes Apex or LWC under `force-app/`, the session runs `/hean-harness:test-changed` before `/hean-harness:finish-implementation`. The target is 100% of every whole file the run touched — Apex line coverage, and LWC statements, branches, functions and lines — including lines that existed before the run, and every implementer and tester brief states it as "100% of every whole file in scope". The session keeps adding tests while each attempt raises coverage: Apex test classes go to the `developer` agent and LWC Jest tests go to the `lwc-tester` agent. It stops on a line no test can reach without a production-code change, and on a line where an attempt made no progress. The session decides each line from what the code does and the context it runs in; a branch that runs only when `Test.isRunningTest()` is false and an API that does not run in a test context are two examples, not the full list. It then reports each remaining gap with its reason and the production-code change that would make it testable. Files the run did not touch are listed as information only. |
+| Problem it solves | A run can finish just short of the target with nothing flagging it — for example at 351 of 354 lines and 99.58% of branches. A brief that says "changed lines" or "the diff" lets a subagent leave older gaps in a touched file, and Salesforce counts the whole class, so those gaps keep the file below 100%. |
+| When it's used | Mostly automatically, inside the `start-implementation` → `finish-implementation` run, whenever that run touches Apex or LWC under `force-app/`. A user never calls it. |
+| How it's enforced | Rule-file only, no hook. The rule forbids running `/hean-harness:finish-implementation` until the user accepts every remaining gap in one question, forbids lowering the target or adding `/* istanbul ignore */` or any other coverage suppression, and forbids reporting the work done while a file is below 100% without the user's answer. |
