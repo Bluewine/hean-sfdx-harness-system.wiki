@@ -1,6 +1,6 @@
 # Hooks
 
-All 9 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
+All 10 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
 
 ## SessionStart
 
@@ -86,6 +86,18 @@ All 9 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A h
 | Problem it solves | GitHub marks a signed commit verified only when the committer email is a UID on the signing key; a repository requiring verified signatures rejects the push outright — by which point the commits already exist and need rewriting. The usual trigger is a `user.email` change in the shared `~/.gitconfig`, which breaks every repository and worktree on the machine at once. |
 | When it's used | Automatically, on every `git config`/`git push` call, but only in a repository that actually signs commits with OpenPGP (`commit.gpgsign` true, `user.signingkey` set, `gpg.format` unset or `openpgp`). |
 | How it's enforced | Hard deny, listing exactly which commits fail and a concrete repair (amend, `rebase --exec`, or a manual fix when a merge is in range). It never blocks on its own failure to read the key. |
+
+
+## PostToolUse (matcher: Write|Edit) and PreToolUse — Bash
+
+### runbook-compile-check.mjs
+
+| Field | Detail |
+|---|---|
+| What it is | Compiles every runbook Apex script (`runbooks/pre-deploy/apex/*.apex` or `runbooks/post-deploy/apex/*.apex`) at the API version the Jenkins pipeline runs it at, and refuses a commit of a script whose staged content has not compiled. Its logic lives in `scripts/lib/runbook-compile.mjs`. |
+| Problem it solves | Jenkins runs each runbook script with jsforce's `tooling.executeAnonymous` at the default API version of the jsforce copy its pipeline libraries load — 42.0 at the time of writing — which is older than the metadata deploy version. A script that passes `sf apex run` locally can fail in Jenkins with "No such column", "Invalid type" or "Variable does not exist", and dynamic SOQL does not avoid it. |
+| When it's used | After every Write or Edit of a runbook script: it reads the pipeline's version from the jsforce copy the pipeline runner loads from the repository's own `node_modules`, never assuming one. It then compiles the script compile-only against the saved development deploy target, behind the guard `if (true) { return; } else {}`, so nothing in the script runs. Before every `git commit` that stages a runbook script, including `git add … && git commit`, `git commit -a` and `git commit <paths>`, it checks that the staged content compiled. `node <plugin>/hooks/runbook-compile-check.mjs --check <file>` runs the same compile by hand for a script written some other way. |
+| How it's enforced | After a write it never blocks; it adds context to the session. A failed compile returns context starting with "!!" that names the line and the problem. When the element is newer than the pipeline's version, it says to move the logic into a `force-app` Apex class with a new enough `apiVersion` plus a test class in the coverage target, and to reduce the script to a call of that class. A passing compile returns one line naming the version and the org, and records the file's content as compiled. At commit time it is a hard deny while any staged script's content has no recorded pass, including when no development deploy target is saved, and when a command stages scripts interactively and commits in the same call. When the pipeline's version cannot be read (for example before `npm install`), it warns and allows the commit. The `runbook-deployment-steps.md` project rule's "Pipeline API version" subsection states the same requirement for the session. |
 
 
 ## PostToolUse (matcher: AskUserQuestion) and UserPromptSubmit

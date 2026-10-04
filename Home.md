@@ -8,8 +8,8 @@ Every page uses the same four facts per component: what it is, what problem it s
 
 - [[Skills]] — every skill the plugin ships, grouped by Setup, Development lifecycle, CI/CD, and Utilities.
 - [[Agents]] — the four subagents (`apex-tester`, `developer`, `lwc-tester`, `sfdx-deployer`).
-- [[Hooks]] — the nine automatic hooks that run at session start and end or gate tool calls, grouped by triggering event.
-- [[Global Rules]] — the ten rules that ship to every project on a machine and govern how Claude behaves, not Salesforce conventions, plus the project rule `implementation-coverage.md`.
+- [[Hooks]] — the ten automatic hooks that run at session start and end or gate tool calls, grouped by triggering event.
+- [[Global Rules]] — the eleven rules that ship to every project on a machine and govern how Claude behaves, not Salesforce conventions, plus the project rule `implementation-coverage.md`.
 - [[Domain Conventions]] — the twenty Salesforce-specific (Apex/LWC/Flow) convention rules; `lwc-conventions.md` is written up, the others are listed but pending.
 - [[Memories]] — pending. What memories are and where they live; the 60+ individual entries aren't catalogued here yet.
 

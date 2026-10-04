@@ -1,10 +1,10 @@
 # Global Rules
 
-These 10 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 10 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, and commits, and how it searches files. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]]. One project rule, `implementation-coverage.md`, is listed at the end of this page instead, because it governs how an implementation run finishes rather than how Salesforce code is written; it is not one of the 10.
+These 11 rules ship at `plugins/hean-harness/assets/rules/user/` and install to `~/.claude/rules/` on every machine that runs `/hean-harness:setup` — one copy, applying to every project on that machine, regardless of which Salesforce repository is open. None of them are Salesforce-specific; all 11 govern how Claude itself writes skills, agents, CLAUDE.md files, tasks, commits and code, and how it searches files. None were ported from a prior Salesforce codebase — they were authored for this harness. Domain-specific Salesforce conventions (Apex, LWC, Flow) are a separate, larger set — see [[Domain Conventions]]. One project rule, `implementation-coverage.md`, is listed at the end of this page instead, because it governs how an implementation run finishes rather than how Salesforce code is written; it is not one of the 11.
 
 How Claude shapes its replies is not a rule file. The communication protocol (response shape, how to explain a mechanism or a change, what to surface, background-job markers `result:`, `needs input:` and `failed:`, and the auto-mode bias) sits at the top of the global system prompt, `plugins/hean-harness/assets/system-prompt/global-system-prompt.txt`, followed by the earlier system-prompt rules; lines that repeated or conflicted were merged into one. The `claude` alias that setup adds loads that system prompt, so a session started without the alias runs without the communication protocol. The former rule file survives only as `communication-protocol.mdx`, a backup setup never installs.
 
-None of these 10 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session; that is the only enforcement mechanism for the other 9 — nothing mechanically checks that a reply or a file actually followed the rule.
+None of these 11 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session, and a rule file with one (only `early-return.md` here) loads when the session uses a matching file; loading is the only enforcement mechanism for the other 10 — nothing mechanically checks that a reply or a file actually followed the rule.
 
 ### agent-briefing-style.md
 
@@ -34,6 +34,16 @@ None of these 10 rules is backed by a hook, with one exception noted below. A ru
 | Problem it solves | A CLAUDE.md that restates what a capable reader could derive from the code becomes dead weight: it drifts from the source as the code changes, and it taxes every session's context budget whether or not anyone needed it. |
 | When it's used | Whenever creating or updating any CLAUDE.md file, in any project. |
 | How it's enforced | Rule-file only. Nothing mechanically counts lines or checks a CLAUDE.md against this rule. |
+
+
+### early-return.md
+
+| Field | Detail |
+|---|---|
+| What it is | A structure rule for code in the languages its `paths` list covers. When a guard condition decides whether the main work runs, the guard case is handled first and the function is left with `return` (`exit` at the top level of a shell script), or returns the guard case's value when the function returns one, so the main path stays at the outer indentation level. Its checklist line: "Every guard that decides whether the main work runs leaves the function before the main path." An `else` never holds more than 3 statements. A single-statement `if` with no `else` stays as it is. |
+| Problem it solves | A large block inside an `else` pushes the main path one level deeper and separates it from the condition that guards it. In the rule's example, a post-deploy Apex runbook script kept its roughly 50-line main path inside the `else` of a template-not-found check; after a `return` in the guard case, the same lines sit one indentation level less. |
+| When it's used | While writing or editing code, in every repository. Setup installs it to `~/.claude/rules/` like every global rule, but it is path-scoped: it loads only when a session reads, writes or edits a file ending in `cls`, `trigger`, `apex`, `js`, `mjs`, `cjs`, `ts`, `tsx`, `jsx`, `py`, `java`, `kt`, `go`, `rb`, `cs`, `php`, `swift`, `rs`, `c`, `cpp`, `h` or `sh`. A session that touches no code file never loads it, and a language left off the list never gets it. Two project rules connect to it: `runbook-deployment-steps.md` records the Apex-specific fact that a top-level `return;` stops an anonymous Apex script, including inside `try`, and `apex-cognitive-complexity.md` points to this rule for guard clauses. |
+| How it's enforced | Rule-file only, no hook. The `paths:` field in its frontmatter decides when it loads, so it is in context only after a matching code file is read, written or edited. |
 
 
 ### file-search.md
