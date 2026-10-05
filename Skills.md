@@ -59,7 +59,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 
 **What uninstall deletes in the repository's `.claude` folder.** Uninstall removes only the plugin's own files there; it no longer empties the folder.
 
-- **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
+- **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, `.claude/inputs/apex-classes.txt` (only that file; `.claude/inputs/` goes only when left empty, and a symlinked `.claude/inputs` is never followed), skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
 - **Kept:** the user's own rules and memories, new agent memory files, `settings.local.json`, `.claude/worktrees/`, `.claude/manifest/`, and any file git tracks. Uninstall never enters `.claude/manifest/` or `.claude/worktrees/` and never follows symlinks, so untracked files in a worktree survive.
 - **Edited files:** setup records a fingerprint of each rule and memory file it copies. A rule or memory edited after setup is copied to `~/.claude/hean-harness/backups/` before it is deleted or restored, in the home folder and the repository alike.
 - **Setup run from a worktree:** setup also records the main checkout's `.claude` folder, so uninstall removes the main checkout's `.claude/hean-harness.json`, where the saved answers live, and its report says which folder entry is the main checkout.
