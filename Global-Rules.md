@@ -12,7 +12,8 @@ How Claude shapes its replies is not a rule file. The communication protocol (re
 - **Things with no identifier**, such as a check, a step or a behaviour, are named by the text on screen or the reader's own words: "the check that refuses a commit", not "the gate".
 - **One name per thing for the whole session**, with no pointing back by "this", "that", "it" or "so".
 - **Priority:** the naming rules outrank every length and brevity rule. No label made up while working appears in a reply, and every reply is checked for short forms before it is sent.
-- **Without the alias:** the `~/.claude/CLAUDE.md` block carries one line with the identifier rule.
+- **Files to open (since 0.1.42):** a file the reader is meant to open — a plan, a spec, a report, a handoff or a file just written — is given as a markdown link to its absolute path, with the file name as the link text. For that mention, this replaces the repository-path rule.
+- **Without the alias:** the `~/.claude/CLAUDE.md` block carries one line with the identifier rule and one with the file-link rule.
 - **Existing machines:** a machine gets the new text only when `/hean-harness:setup` runs again.
 
 None of these 11 rules is backed by a hook, with one exception noted below. A rule file with no `paths:` field loads at the start of every session, and a rule file with one (only `early-return.md` here) loads when the session uses a matching file; loading is the only enforcement mechanism for the other 10 — nothing mechanically checks that a reply or a file actually followed the rule.

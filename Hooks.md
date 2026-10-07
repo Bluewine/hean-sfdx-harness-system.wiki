@@ -1,6 +1,6 @@
 # Hooks
 
-All 10 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
+All 11 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
 
 ## SessionStart
 
@@ -56,6 +56,16 @@ All 10 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A 
 | Problem it solves | A commit subject with no work-item reference can't be traced back to what asked for the change once the diff is the only record left. |
 | When it's used | Automatically, on every `git commit` whose message is given literally on the command line, and only in a repository whose saved commit-format choice is "on" — a repository with no saved choice (including every repository setup never ran in) passes every subject. |
 | How it's enforced | Hard deny with the required pattern and examples in the refusal. Paired with the `commit-format` skill (turns the per-repo choice on/off, see [[Skills]]) and the `commit-message-format` rule (documents the same pattern, see [[Domain Conventions]]); `assets/githooks/commit-msg` repeats the identical check for commits typed outside Claude Code. |
+
+
+### manifest-commit-check.mjs
+
+| Field | Detail |
+|---|---|
+| What it is | Refuses a `git commit` whose per-story manifest, `.claude/manifest/<WORK-ID>.xml`, does not list what the commit records. It rebuilds the manifest with `branch-manifest --from-index` from what the commit records — the merge-base to the commit, never uncommitted or untracked files — and compares the result with the committed copy. Before the command runs, it builds the index the commit will record in a temporary file: the current index, what an earlier `git add` in the same call stages, `-a`, or, for `git commit <paths>`, HEAD plus the files under those paths. Its logic lives in `scripts/lib/manifest-check.mjs`, which the git `pre-commit` hook shares. Added in 0.1.42. |
+| Problem it solves | `create-pr` and `update-pr` used to be the first steps that built and committed the per-story manifest. A user who had already committed and pushed got an extra commit, push and Jenkins run when the PR was opened, and later rounds of changes left the manifest stale. Checking every commit keeps the manifest current as the branch grows; the PR skills keep their own manifest step as a second check. |
+| When it's used | Automatically, on a `git commit` that changes files under a `packageDirectories` path, on a branch whose name has a work ID, in an SFDX repository where setup ran (`.claude/hean-harness.json` exists). Skipped on hotfix and back-merge branches (`*-HF`, `*-BM`, `hotfix-*`), while a merge, cherry-pick, revert or rebase is in progress, for `--dry-run`, for an `--amend` that adds no changes, and when git ignores the manifest. |
+| How it's enforced | Hard deny when the committed manifest differs or is missing. The check writes nothing into the repository: the rebuilt file goes to `~/.claude/hean-harness/manifest-check/<repo-hash>/<WORK-ID>.xml`, and the refusal prints one command that copies the file into place and stages it, plus the components added and dropped. When the manifest has nothing left to list, the command is `git -C '<root>' rm -f .claude/manifest/<WORK-ID>.xml` instead. The command must run as its own Bash call before the commit is retried: a call that chains both is checked before its first command runs, so the check still sees the old manifest. The hook does not fail closed. When it cannot run — `sf` missing, no base branch, the staging not readable from the command's text (a variable, a glob, a pathspec file, picked hunks), or the rebuild passing its own 50-second limit, which ends before Claude Code's 60-second hook timeout — the commit goes through with `!! The per-story manifest was not checked: <reason>.` For commits typed in a terminal, the git `pre-commit` hook that setup installs runs the same check; see the setup entry on [[Skills]]. |
 
 
 ### org-write-gate.mjs

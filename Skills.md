@@ -48,6 +48,17 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 - `/advisor off` turns the advisor off in a session.
 - Uninstall removes both keys and restores any value the user had before setup replaced it.
 
+**Per-story manifest check for terminal commits (since 0.1.42).** The `manifest-commit-check.mjs` hook (see [[Hooks]]) checks the per-story manifest on commits made in Claude Code. Setup adds the same check for commits typed in a terminal.
+
+- **The `pre-commit` hook:** `.githooks/pre-commit` is installed only in a repository that has `sfdx-project.json` and whose `.githooks/` folder git does not track. The hook is installed whatever the `commit-format` choice. A repository that tracks its own `.githooks/` gets no `pre-commit` hook, so only its commits made in Claude Code are checked. The hook runs a copy of the check that setup's `Manifest check` step refreshes in `~/.claude/hean-harness/hooks/` on every run, because the plugin's own folder moves when the plugin updates. The hook skips commits Claude Code runs itself, since `manifest-commit-check.mjs` has already checked them. It refuses only a stale manifest and lets the commit through on any error.
+
+**Git hooks setup installed earlier (since 0.1.42).** Setup recognises its `commit-msg` and `pre-commit` hooks by the hash it recorded when it installed them.
+
+- **Unedited copy from an older plugin:** updated on the next setup run, without asking.
+- **Copy edited since install, or installed before setup recorded hashes:** kept, with a `!! KEPT` line. `--replace-githook` replaces it and keeps a backup.
+- **`core.hooksPath`:** left unset, with a `!!` line, while `.git/hooks/` holds active hooks (any file except git's `*.sample` examples), so those hooks keep running. The checks in `.githooks/` stay off for terminal commits until those hooks are moved or `core.hooksPath` is set by hand.
+- **`commit-format off`:** removes only the `commit-msg` hook. `core.hooksPath` stays `.githooks` while the plugin's `pre-commit` hook is installed there.
+
 
 ### uninstall
 | Field | Detail |
@@ -59,7 +70,8 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 
 **What uninstall deletes in the repository's `.claude` folder.** Uninstall removes only the plugin's own files there; it no longer empties the folder.
 
-- **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, `.claude/inputs/apex-classes.txt` (only that file; `.claude/inputs/` goes only when left empty, and a symlinked `.claude/inputs` is never followed), skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty.
+- **Deleted:** the rules and memories setup copied, `.claude/hean-harness.json`, `.claude/inputs/apex-classes.txt` (only that file; `.claude/inputs/` goes only when left empty, and a symlinked `.claude/inputs` is never followed), skill output under `.claude/skills/*/output/` (such as rendered pull request bodies and reports), and folders left empty. The `.githooks/commit-msg` and `.githooks/pre-commit` hooks setup installed are deleted too: a hook setup replaced is restored, and one edited since setup is copied to `~/.claude/hean-harness/backups/` first. Outside the repository, uninstall deletes the manifest check copy in `~/.claude/hean-harness/hooks/`.
+- **Removal through `/plugin`:** removing hean-harness through `/plugin` instead of `/hean-harness:uninstall` leaves the manifest check copy in place, so `.githooks/pre-commit` keeps checking terminal commits until `/hean-harness:uninstall` runs or `~/.claude/hean-harness/hooks/` is deleted.
 - **Kept:** the user's own rules and memories, new agent memory files, `settings.local.json`, `.claude/worktrees/`, `.claude/manifest/`, and any file git tracks. Uninstall never enters `.claude/manifest/` or `.claude/worktrees/` and never follows symlinks, so untracked files in a worktree survive.
 - **Edited files:** setup records a fingerprint of each rule and memory file it copies. A rule or memory edited after setup is copied to `~/.claude/hean-harness/backups/` before it is deleted or restored, in the home folder and the repository alike.
 - **Setup run from a worktree:** setup also records the main checkout's `.claude` folder, so uninstall removes the main checkout's `.claude/hean-harness.json`, where the saved answers live, and its report says which folder entry is the main checkout.
