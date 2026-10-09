@@ -92,7 +92,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### create-pr
 | Field | Detail |
 |---|---|
-| What it is | Assembles and opens a GitHub PR — resolves the base branch and every Linear story on it, writes "what was done"/Sonar/Framework bullets, detects runbook deployment steps, optionally captures screenshots, then calls `gh pr create`. |
+| What it is | Assembles and opens a GitHub PR — resolves the base branch and every Linear story on it, writes "what was done"/Sonar/Framework bullets, detects runbook deployment steps, optionally captures screenshots, then calls `gh pr create`. Since 0.1.43 it reads the repository's `deploy.yml` first and derives an automatic row only for a step `deploy.yml` lists; for each changed file whose stage step is missing, it prints a `!!` line in its reply, never in the PR body. |
 | Problem it solves | Composing a consistent, complete PR body by hand for a multi-story branch is tedious and error-prone, and inconsistent bodies make review harder. |
 | When it's used | Explicit user request — any PR-open request on any base branch, except the three PRs `release-pr`, `uat-hotfix`, and `version-bump` open as their own step. |
 | How it's enforced | Model-invoked by description; waits for an explicit "yes" on the rendered body before submitting anything to GitHub. |
@@ -104,7 +104,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | What it is | Generates the flow-specific delta for a Jenkins pre/post-deploy destructive-changes manifest — deactivates a flow, clears its errored interviews, removes its source, and lists every version down to 1. |
 | Problem it solves | Deleting a Flow isn't like deleting other metadata: its bare API name deletes nothing, and every version must be listed individually after deactivation, so a generic destructive-change process silently fails on flows. |
 | When it's used | Explicit user request, when a flow needs to be fully retired (or rebuilt) via the Jenkins destructive-deploy path. |
-| How it's enforced | Model-invoked by description; has a hard confirmation gate before writing any file, since version deletion cannot be rolled back. |
+| How it's enforced | Model-invoked by description; has a hard confirmation gate before writing any file, since version deletion cannot be rolled back. Since 0.1.43 it first checks that the repository's `deploy.yml` lists every step the intent needs: for a deprecation, `pre.metadata`, the `pre` commands-file step and `post.metadata-destruct`; for a rebuild, `pre.metadata`, the `pre` commands-file step and `pre.metadata-destruct`. When a step is missing, it stops before the gate, writes nothing, and names each missing key. It never switches to the other stage on its own, because the stage decides when the deletion runs relative to the main deploy. A repository with no `deploy.yml` is reported at the gate. |
 
 
 ### finish-implementation
@@ -132,6 +132,21 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | Problem it solves | Trigger order between flows isn't visible anywhere in Setup; without this, resolving it means manually cross-checking every flow's XML. |
 | When it's used | Explicit user request (`/hean-harness:flow-trigger-order [ObjectApiName] [--flow FlowApiName]`). |
 | How it's enforced | Model-invoked by description; read-only, never modifies a flow. |
+
+
+### flow-version-cleanup
+| Field | Detail |
+|---|---|
+| What it is | Finds every flow in one org that is at the platform's 50-version limit and deletes its oldest non-Active versions through Tooling API requests from the Salesforce CLI. Added in 0.1.45. |
+| Problem it solves | At 50 versions, saving or deploying the flow fails. Deleting versions by hand in Setup is slow, and Apex can reach the Tooling API only through an HTTP callout, which needs a Remote Site Setting or Named Credential deployed to the org. The CLI calls the Tooling API directly and needs nothing deployed. |
+| When it's used | Explicit user request (`/hean-harness:flow-version-cleanup [org alias or username] [--count <N, default 5>]`). |
+| How it's enforced | Model-invoked by description. One confirmation before anything is deleted, and the deletion runs through `scripts/flow-version-cleanup.mjs`, which refuses to delete in an org that is not a saved deploy target. |
+
+- **Selection:** the skill finds the flows itself and never asks which ones. For each flow at the limit, it deletes the N lowest-numbered non-Active versions (Obsolete, Draft, InvalidDraft); N defaults to 5. The Active version is never deleted. A flow at the limit with no Active version is skipped and listed. Before sending, it rereads the org and does not send a version that is already gone, has become Active, or is no longer among the oldest N.
+- **Method:** only Salesforce CLI Tooling API requests: `sf data query --use-tooling-api` to read the versions, then `sf api request rest` POSTs to `/tooling/composite/batch` with 25 deletes per request, one request at a time, because two requests on the same flow at once fail with `UNABLE_TO_LOCK_ROW`. It never uses Apex, a metadata deploy, a Remote Site Setting or a Named Credential, and never deletes `FlowInterview` records to unlock a version.
+- **Org roles:** the read-only plan step never asks about the org's role. When the org is not a saved deploy target, the one confirmation offers to allow writes for this run only. The skill then opens the org once and resets the saved role at the end of the run, whatever the outcome, including a failure, an interruption or a timeout. If the reset fails, it prints the command to run. The `apply` step refuses on its own when the org is not a deploy target, because `org-write-gate.mjs` never sees the `sf` calls the script makes.
+- **Report:** version counts per flow before and after, and each failure grouped by error code. `DEPENDENCY_EXISTS` means a paused or failed flow interview, or a survey's branding set or Survey Version, still uses the version. `UNABLE_TO_LOCK_ROW` is retried once. Exit codes: 0 all deleted, 3 some failed, 1 could not run.
+- **Temporary files:** the plan file and the request bodies live in the OS temp folder, never in the project, and are removed at the end.
 
 
 ### linear-start-issue
@@ -164,10 +179,12 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 ### update-pr
 | Field | Detail |
 |---|---|
-| What it is | Regenerates an existing open PR's body — re-derives bullets and automatic deployment steps while preserving manual steps and existing screenshots unless asked to redo them — then submits via `gh pr edit`. |
+| What it is | Regenerates an existing open PR's body — re-derives bullets and automatic deployment steps while preserving manual steps and existing screenshots unless asked to redo them — then submits via `gh pr edit`. Since 0.1.43 it reads the repository's `deploy.yml` first and derives an automatic row only for a step `deploy.yml` lists; for each changed file whose stage step is missing, it prints a `!!` line in its reply, never in the PR body. |
 | Problem it solves | A PR body goes stale as commits land, but a full re-render from scratch would discard manually-recorded deployment steps and screenshots only a human could supply. |
 | When it's used | Explicit user request — any request to refresh an open PR's body, except the three PRs `release-pr`, `uat-hotfix`, and `version-bump` manage themselves. |
 | How it's enforced | Model-invoked by description; waits for an explicit "yes" before submitting. |
+
+**Screenshot folder (since 0.1.44).** `create-pr` and `update-pr` save screenshots under the repository's main checkout, even when the session works in a linked worktree: `SHOTS_ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`. The skills use that folder for the save, the body line, the "saved at" message and the cleanup, so a path reads `<main checkout>/.claude/skills/create-pr/output/screenshots/<WORK-ID>/<file>` (`update-pr` uses its own `update-pr/output/` folder) instead of a path through `.claude/worktrees/<name>/`. Outside a worktree the two folders are the same. The screenshot question, capture, caption and drag-in note are unchanged.
 
 
 ## CI/CD
@@ -188,6 +205,15 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | Problem it solves | A hotfix spans days and several approvals; nothing about its phase can be inferred from the branch name alone once `hotfix-{ID}` is mid-flight or deleted, so phase detection must come from durable git evidence every time. |
 | When it's used | Explicit user request, given a work item ID, repeatedly across the hotfix's lifetime. |
 | How it's enforced | Model-invoked by description; stops at each phase's human gate rather than proceeding on its own judgment. |
+
+**PR bodies (since 0.1.44).** All three hotfix PRs build their body from `create-pr`'s own files, rules and checks. Phases, branches, gates, commit messages and the review file are unchanged.
+
+- **PRs:** PR 1 is `work-{ID}-HF` → `hotfix-{ID}`; PR 2 is `hotfix-{ID}` → `release`; PR 3 is `work-{ID}-BM` → `integration`. All three carry the same story bullets and deployment steps. PR 3 adds the bullet "The QA swimlane builds from `integration` again".
+- **Story and template:** the Linear story lookup as `create-pr` does it, including its manual fallback, filling `create-pr`'s `templates/pr-body.md`. The title is `@{ID}: <Summary>`, 77 characters or fewer.
+- **Bullets:** `create-pr`'s `bullets.md`, with commits sorted into the main, Sonar and Framework sections.
+- **Deployment steps:** the table per `runbook-deployment-steps.md` and the repository's `deploy.yml`. The manual-steps question is asked once, at PR 1, and its answers are reused for PRs 2 and 3.
+- **Screenshots:** `create-pr`'s question and capture flow, asked once per PR, with files saved in `$SHOTS_ROOT/.claude/skills/uat-hotfix/output/screenshots/{ID}/`. The offer to delete them after the PR is created applies to that folder.
+- **Body check:** `create-pr`'s template-marker and attribution checks run on the body file before `gh pr create`.
 
 
 ### version-bump
