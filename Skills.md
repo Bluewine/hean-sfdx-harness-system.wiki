@@ -164,7 +164,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | What it is | Builds the periodic UAT deployment PR (`integration` → `release`) — dedupes the commit range into one row per Linear story, calls out stories already shipped by a hotfix, and opens or updates the PR. |
 | Problem it solves | A release PR's story list must be reconstructed correctly from a commit range every time; building it by hand or copying a prior PR's body reproduces past mistakes. |
 | When it's used | Explicit user request, for the fixed `integration`→`release` deployment PR only (never a story PR or the separate `release`→`master` Production Release PR). |
-| How it's enforced | Model-invoked by description; requires an explicit "yes" at a consolidated checkpoint before anything reaches GitHub. |
+| How it's enforced | Model-invoked by description; requires an explicit "yes" at a consolidated checkpoint before anything reaches GitHub. Since 0.1.46 it checks the body file for an attribution line (`Co-Authored-By`, "Generated with Claude", a session URL) after writing it and again just before submitting, which also catches a line added by a hand edit, and strips any hit. When it updates an existing PR that has no assignee, it adds `--add-assignee @me`; existing assignees are kept, and it still never changes the title, base or head. |
 
 
 ### start-implementation
@@ -222,7 +222,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | What it is | Post-UAT housekeeping on `integration` — raises the `package.json` version by one, deletes every spent runbook item outside a fixed keep-list (and whatever the user holds back), then opens the version PR. |
 | Problem it solves | Runbook items are one-time deploy instructions that become misleading clutter once shipped; without discipline they accumulate indefinitely. |
 | When it's used | Explicit user request, after a UAT deployment PR has merged (never for a hotfix, which uses a different back-merge path). |
-| How it's enforced | Model-invoked by description; requires one explicit confirmation naming the full delete-list before anything is deleted. |
+| How it's enforced | Model-invoked by description; requires one explicit confirmation naming the full delete-list before anything is deleted. Since 0.1.46 it checks the PR body for an attribution line (`Co-Authored-By`, "Generated with Claude", a session URL) after writing it and after each revision, and strips any hit. It opens the PR with `--assignee @me`, assigned to the GitHub account that opens it. |
 
 
 **Excluded:** `commit-walk-sync` and `sync-to-branch` each ship only a `SKILL.mdx` file, not `SKILL.md`. Claude Code discovers skills by that exact filename, so neither is a real, working skill right now — they are not documented above as functioning skills.

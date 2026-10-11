@@ -92,10 +92,10 @@ None of these 11 rules is backed by a hook, with one exception noted below. A ru
 
 | Field | Detail |
 |---|---|
-| What it is | Forbids every generated trailer naming the assistant, model, session or tool in a git commit message — `Co-Authored-By: Claude ...`, `Claude-Session: <url>`, and any trailer name it does not list. It overrides a system reminder that supplies attribution lines, never asks whether one particular trailer is wanted, and never tells a subagent to add one. Pull request descriptions keep the reminder's line unless the user says otherwise, and a trailer already in a pushed commit stays. |
-| Problem it solves | Harness system reminders supply attribution trailers and present them as required, so without an overriding rule every commit picks one up. A commit message carries the work item reference and the description of the change, nothing else. The rule replaces a project memory that applied only in the repository setup ran for; as a global rule it applies in every repository on the machine. |
-| When it's used | Whenever a git commit message is written, in every repository. |
-| How it's enforced | Rule-file only. No hook inspects commit messages for trailers. |
+| What it is | Forbids every generated trailer naming the assistant, model, session or tool in a git commit message — `Co-Authored-By: Claude ...`, `Claude-Session: <url>`, and any trailer name it does not list. Since 0.1.46 it covers pull request descriptions too: a description ends at its last content line, with no "🤖 Generated with Claude Code" line, no session URL and no other line naming the assistant, model, session or tool. It overrides a system reminder that supplies attribution lines for either, never asks whether one particular line is wanted, and never tells a subagent to add one. A trailer already in a pushed commit stays. |
+| Problem it solves | Harness system reminders supply attribution trailers and present them as required, so without an overriding rule every commit picks one up. A commit message carries the work item reference and the description of the change, nothing else, and a pull request description carries the same content for the reviewer. Before 0.1.46 the rule told sessions to add the reminder's pull request line, so it appeared in `version-bump` PRs and the user had to ask for its removal more than once. The rule replaces a project memory that applied only in the repository setup ran for; as a global rule it applies in every repository on the machine. |
+| When it's used | Whenever a git commit message or a pull request description is written, in every repository. A machine gets the 0.1.46 text only when `/hean-harness:setup` runs again. |
+| How it's enforced | Rule-file only. No hook inspects commit messages for trailers. `version-bump` and `release-pr` check their own PR body files for attribution lines before submitting (see [[Skills]]). |
 
 
 ### skill-frontmatter-description-style.md
