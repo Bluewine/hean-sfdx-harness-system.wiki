@@ -10,7 +10,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | What it is | Reads the installation state and reports what's missing, changed, or out of date, without changing anything. |
 | Problem it solves | After install, files can drift — edited by hand, removed, or left behind by an older plugin version — with no single place to check that. |
 | When it's used | Explicit user request (`/hean-harness:doctor`), typically right after setup or when something seems wrong. |
-| How it's enforced | Model-invoked via its frontmatter description; read-only (`allowed-tools: Bash, Read`), changes nothing. |
+| How it's enforced | Model-invoked via its frontmatter description; read-only (`allowed-tools: Bash, Read`), changes nothing. Since 0.1.47, in an SFDX repository it also shows the saved Apex and LWC naming answer, or that it will be asked at the next implementation or setup. |
 
 
 ### implementation-defaults
@@ -51,6 +51,13 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 **Per-story manifest check for terminal commits (since 0.1.42).** The `manifest-commit-check.mjs` hook (see [[Hooks]]) checks the per-story manifest on commits made in Claude Code. Setup adds the same check for commits typed in a terminal.
 
 - **The `pre-commit` hook:** `.githooks/pre-commit` is installed only in a repository that has `sfdx-project.json` and whose `.githooks/` folder git does not track. The hook is installed whatever the `commit-format` choice. A repository that tracks its own `.githooks/` gets no `pre-commit` hook, so only its commits made in Claude Code are checked. The hook runs a copy of the check that setup's `Manifest check` step refreshes in `~/.claude/hean-harness/hooks/` on every run, because the plugin's own folder moves when the plugin updates. The hook skips commits Claude Code runs itself, since `manifest-commit-check.mjs` has already checked them. It refuses only a stale manifest and lets the commit through on any error.
+
+**Naming answer (since 0.1.47).** Setup saves each repository's Apex and LWC naming answer under `naming` in the main checkout's `.claude/hean-harness.json`, which every worktree shares. The `naming-check.mjs` hook refuses new names that do not match it (see [[Hooks]]), and the `apex-naming-conventions.md` and `lwc-naming-conventions.md` rules read it instead of running a shell scan.
+
+- **The question:** when a type has no answer, the `Naming` step prints `!! ASK — NAMING NOT CHOSEN` with a suggestion, and setup asks one question per unanswered type: the suggestion, "No prefix or suffix", or a typed answer. A saved answer is reused and never asked again.
+- **Flags:** `--naming-apex <spec>` and `--naming-lwc <spec>`, where `<spec>` is `use=no` or `use=yes,prefix=X,suffix=Y`, leaving out an empty token.
+- **The suggestion:** `scripts/naming.mjs suggest` scans the existing class and component names in Node, so it gives the same result under zsh and bash. It suggests a prefix or suffix only when at least 60% of the names, and at least 3, share it.
+- **`scripts/naming.mjs`:** `status` (exit 0 when both types are answered, 2 when not, 1 outside an SFDX project), `suggest`, `set apex|lwc --use yes|no [--prefix X] [--suffix Y]`, and `expect apex|lwc <name>` (exit 0 match, 3 mismatch). `set` refuses an answer that breaks the plugin's validation, for example a suffix ending in `Test`, or an Apex prefix and suffix longer than 20 characters together, which keeps class names under the 40-character limit.
 
 **Git hooks setup installed earlier (since 0.1.42).** Setup recognises its `commit-msg` and `pre-commit` hooks by the hash it recorded when it installed them.
 
@@ -147,6 +154,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 - **Org roles:** the read-only plan step never asks about the org's role. When the org is not a saved deploy target, the one confirmation offers to allow writes for this run only. The skill then opens the org once and resets the saved role at the end of the run, whatever the outcome, including a failure, an interruption or a timeout. If the reset fails, it prints the command to run. The `apply` step refuses on its own when the org is not a deploy target, because `org-write-gate.mjs` never sees the `sf` calls the script makes.
 - **Report:** version counts per flow before and after, and each failure grouped by error code. `DEPENDENCY_EXISTS` means a paused or failed flow interview, or a survey's branding set or Survey Version, still uses the version. `UNABLE_TO_LOCK_ROW` is retried once. Exit codes: 0 all deleted, 3 some failed, 1 could not run.
 - **Temporary files:** the plan file and the request bodies live in the OS temp folder, never in the project, and are removed at the end.
+- **Plan shown in the reply (since 0.1.47):** before the confirmation question, the skill writes the full table of flows at the limit in its reply, one row per flow, because command output is not shown to the user. The question then refers to "the N flows listed above". When nothing is to be deleted, any skipped flows are listed in the reply too.
 
 
 ### linear-start-issue
@@ -173,7 +181,7 @@ Every skill hean-harness ships, grouped by purpose. Two directories that look li
 | What it is | Runs the saved machine-wide dev-mode/commit preference before the first change of an implementation, asking the two implementation questions only when nothing is saved yet. |
 | Problem it solves | Without an automatic check, the user would be asked how they want to work on every single implementation. |
 | When it's used | Explicit user request, once per implementation run, before the first change. |
-| How it's enforced | Model-invoked by description; never writes the preference file itself. |
+| How it's enforced | Model-invoked by description; never writes the preference file itself. Since 0.1.47 its step 3 checks the repository's Apex and LWC naming answer in an SFDX project (`naming.mjs status`) before the execution method starts. When a type has no answer, it asks once per unanswered type, offering the answer the existing names suggest, "No prefix or suffix", or a typed answer, and saves it with `naming.mjs set`. It never asks when an answer is saved. |
 
 
 ### update-pr

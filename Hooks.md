@@ -1,6 +1,6 @@
 # Hooks
 
-All 12 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
+All 13 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A hook is never invoked by request — it runs automatically whenever its event and matcher fire, at every session start or end or tool call it matches, regardless of which skill or agent issued it.
 
 ## SessionStart
 
@@ -107,6 +107,17 @@ All 12 hooks below are registered in `plugins/hean-harness/hooks/hooks.json`. A 
 | When it's used | Automatically, on every `git config`/`git push` call, but only in a repository that actually signs commits with OpenPGP (`commit.gpgsign` true, `user.signingkey` set, `gpg.format` unset or `openpgp`). |
 | How it's enforced | Hard deny, listing exactly which commits fail and a concrete repair (amend, `rebase --exec`, or a manual fix when a merge is in range). It never blocks on its own failure to read the key. |
 
+
+## PreToolUse — Bash and Write
+
+### naming-check.mjs
+
+| Field | Detail |
+|---|---|
+| What it is | Refuses a new Apex class or Lightning Web Component whose name does not match the repository's saved naming answer, `naming.apex` and `naming.lwc` in the main checkout's `.claude/hean-harness.json`. Each answer says whether a prefix, a suffix, both or neither is used. A suffix ends the production name, and `Test` always comes last: `ABC_AccountService_UK`, `ABC_AccountService_UKTest`. The answer and its validation live in `scripts/lib/naming.mjs`. Added in 0.1.47. |
+| Problem it solves | The `apex-naming-conventions.md` and `lwc-naming-conventions.md` rules used to find the project's prefix by running a shell scan. That scan found nothing under bash, so new classes and components could get names that broke the project's convention. The rules now read the saved answer, and this hook refuses a name that does not match it. |
+| When it's used | Automatically, on every Write and Bash call, including those made by subagents. Checked: a Write of a `.cls` or `.cls-meta.xml` file that does not exist yet under a `classes` folder in a package folder; a Write into a package folder's `lwc/<name>/` folder that does not exist yet; a `mkdir` that creates such an `lwc/<name>` folder; and `sf apex generate class` or `sf lightning generate component --type lwc`, including their `sf template generate` forms and `sfdx force:` aliases. Never refused: existing files, edits, renames, triggers, Aura components, files outside the package folders, folders starting with `_` (such as `__tests__`), files written through Bash (`cat > … <<EOF`, `tee`, redirects), `cp -r`, a type saved as "no prefix or suffix", a type with no saved answer, and an unreadable settings file. |
+| How it's enforced | Hard deny. The refusal names the reason and the expected name (a test name adds `Test` at the end). It says that only the user changes the saved answer, by rerunning `/hean-harness:setup` or running `naming.mjs set`. Any error lets the call through. Timeout 10 seconds. Setup asks for the answer when none is saved (`!! ASK — NAMING NOT CHOSEN`), `/hean-harness:start-implementation` asks before the first change, and `/hean-harness:doctor` shows it; see [[Skills]]. |
 
 ## PostToolUse (matcher: Write|Edit) and PreToolUse — Bash
 
