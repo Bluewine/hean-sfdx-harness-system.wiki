@@ -27,8 +27,13 @@ Every skill hean-harness ships, grouped by purpose.
 |---|---|
 | What it is | Shows each logged-in Salesforce org with its saved role (development/pipeline/research/production) and the CLI default, and saves the user-confirmed role and deploy permission. The roles are saved in the main checkout's `.claude/hean-harness.json`, which every linked worktree of the repository reads and writes, the same way Claude Code keeps `settings.local.json` in the main checkout. |
 | Problem it solves | Without a saved, per-org record of which org is safe to deploy to, the org write gate has nothing to check a write against. |
-| When it's used | Both — explicit request (`/hean-harness:org-roles`) to set up or check roles, and read automatically by other skills/hooks (`org-write-gate.mjs`, `jenkins-pre-post-deploy`, the plan-mode research rule) before any org write. |
+| When it's used | Both — explicit request (`/hean-harness:org-roles [status \| review \| set <alias> ... \| remove <alias>]`) to set up or check roles, and read automatically by other skills/hooks (`org-write-gate.mjs`, `jenkins-pre-post-deploy`, the plan-mode research rule) before any org write. |
 | How it's enforced | Model-invoked by description for the interactive flow; the saved data is enforced elsewhere by `org-write-gate.mjs`, which refuses any org write until roles are saved. |
+
+- **Missing values:** `org-roles.mjs status` ends with one line per missing value: `!! ASK — ROLE NOT SAVED: <alias> (<username>)` for a logged-in org with no saved role, and `!! ASK — BRANCH NOT SAVED: <alias> (<username>), a pipeline org` for a pipeline org saved without a branch.
+- **Default run:** asks about every `!! ASK` value in one run, and reports and stops when there is none. Each question offers a proposal first, marked "(Recommended)", and says where it came from: the alias, the CI and deploy configuration found through the discovery steps in the `org-roles.md` rule, or a skill such as `release-pr`. Questions go four to a question window, and a value the user already stated is not asked again.
+- **`review`:** asks about every org. An org with every value saved gets one question, "<alias> — keep <role> · branch <branch> · deploy <yes\|no>?", with `Keep (saved)` first, then `Change role`, `Change branch` (pipeline orgs only) and `Change deploy permission`. A change option asks only that value, with the saved value listed first. `Keep (saved)` saves nothing.
+- **Not logged in:** a pipeline org saved without a branch gets an `!! ASK` line even when it is not logged in on this machine, but saving its branch needs that org logged in.
 
 
 ### setup
