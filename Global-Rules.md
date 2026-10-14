@@ -37,7 +37,7 @@ Every search starts from the project root and covers the whole repository. Befor
 
 ### implementation-commits.md
 
-Asks the two implementation questions once per machine (subagent-driven or main session; commit per task or no commits) and says what each answer means during a run. The `commit-approval-gate.mjs` hook enforces it (see [[Hooks]]).
+Asks the two implementation questions once per machine (subagent-driven or main session; commit per task or no commits) and says what each answer means. The answers apply only inside an implementation run started by `/hean-harness:start-implementation`. With "no commits", tasks are still committed during the run, and `finish-implementation` undoes those commits at the end so you review the result. Outside a run, Claude commits whenever you ask, in any words. The `commit-approval-gate.mjs` hook refuses push and hard reset during a "no commits" run (see [[Hooks]]).
 
 ### no-body-separators-or-trailing-blanks.md
 

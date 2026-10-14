@@ -12,7 +12,7 @@ Run: `/hean-harness:doctor`
 
 ### implementation-defaults
 
-Shows, clears or sets your saved implementation preference: the dev mode (subagent-driven or main session) and whether each task is committed. The preference applies in every repository on the machine. You can also just ask in chat, for example "switch to commit per task".
+Shows, clears or sets your saved implementation preference: the dev mode (subagent-driven or main session) and whether each task's commit is kept. The preference applies in every repository on the machine, inside implementation runs only; outside a run, Claude commits whenever you ask. You can also just ask in chat, for example "switch to commit per task".
 
 Run: `/hean-harness:implementation-defaults show|clear|commits on|off|mode subagent|main`
 
@@ -76,7 +76,7 @@ Run: `/hean-harness:env-release-pr [uat|prod] [PR number] [--assignee <login>] [
 
 ### finish-implementation
 
-Ends an implementation run. For a subagent-driven run started with "no commits", it undoes the per-task commits so every change is left uncommitted for your review.
+Ends an implementation run. For a run started with "no commits", in either dev mode, it undoes the per-task commits so every change is left uncommitted for your review.
 
 Run: `/hean-harness:finish-implementation`, after the last task.
 
@@ -124,12 +124,20 @@ Run: ask to run the Jenkins pre and post deploy.
 
 ### uat-hotfix
 
-Drives a UAT hotfix from start to finish across its four phases: branch setup, implementation, UAT promotion and back-merge. Each time you run it, it works out the current phase from git, does only that phase, and stops at the next approval.
+Drives a UAT hotfix from start to finish across its four phases: branch setup, implementation, UAT promotion and back-merge. Each time you run it, it works out the current phase from git, does only that phase, and stops at the next approval. Running it counts as asking for the commits its steps make.
 
 Run: ask for a UAT hotfix, with the work item ID.
 
+#### PR titles
+
+Each of the three hotfix PRs gets its own title:
+
+- **Into the hotfix branch:** `@{work ID}: ` plus the Linear title, with any `[Hotfix]` tag removed.
+- **Into `release`:** `@{work ID}: [Hotfix] ` plus the Linear title. When the Linear title already has the `[Hotfix]` tag, it is used as it is.
+- **Back-merge into `integration`:** `@{work ID}: Backmerge`.
+
 ### version-bump
 
-Housekeeping on `integration` after a UAT deployment PR merges. It raises the `package.json` version by one, deletes spent runbook items except the ones you keep, and opens the version PR. It lists everything it will delete and asks before deleting.
+Housekeeping on `integration` after a UAT deployment PR merges. It raises the `package.json` version by one, deletes spent runbook items except the ones you keep, and opens the version PR. It lists everything it will delete and asks before deleting. Running it counts as asking for the commits its steps make.
 
 Run: ask for the version bump.

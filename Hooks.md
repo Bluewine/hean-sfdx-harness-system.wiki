@@ -40,7 +40,7 @@ Refuses any Salesforce CLI command, or the Jenkins pre and post deploy script, t
 
 ### commit-approval-gate.mjs
 
-Refuses a commit you have not approved. A commit passes when your saved preference is "commit per task" or your latest message asks for a commit. During a "no commits" subagent-driven run it also refuses `git push` and `git reset --hard` until `finish-implementation` has run.
+During an implementation run started with "no commits", refuses `git push` and `git reset --hard` until `finish-implementation` has run, so the run's per-task commits are not pushed or lost before you review them. It never refuses a commit, and outside a run it refuses nothing.
 
 ### git-identity-guard.mjs
 
@@ -56,11 +56,11 @@ Refuses a new Apex class or Lightning Web Component whose name does not match th
 
 Compiles each runbook Apex script, without running it, at the older API version Jenkins uses, and tells Claude straight away when it fails. It also refuses a commit of a script whose current content has not compiled.
 
-## Your messages and answers
+## Your answers
 
 ### commit-lifecycle-events.mjs
 
-Records your messages and your answers to the implementation questions, so `commit-approval-gate.mjs` knows whether a commit was approved. It never blocks anything.
+Saves your answers to the implementation questions and starts the implementation run that `commit-approval-gate.mjs` checks. It never blocks anything.
 
 ## Mod
 
