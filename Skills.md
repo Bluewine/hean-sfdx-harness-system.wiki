@@ -92,7 +92,7 @@ Run: `/hean-harness:flow-trigger-order [ObjectApiName] [--flow FlowApiName]`
 
 ### flow-version-cleanup
 
-Finds every flow in an org that has reached the 50-version limit and deletes its oldest inactive versions (5 by default). The active version is never deleted. It lists the flows and asks once before deleting.
+Finds every flow in an org that has reached the 50-version limit and deletes its oldest inactive versions (5 by default). The active version is never deleted. Before asking anything, it shows a table of the flows at the limit and the versions it will delete, and shows the table again next to the delete option, so you see the list where you choose. It asks once before deleting.
 
 Run: `/hean-harness:flow-version-cleanup [org alias] [--count <N>]`
 
