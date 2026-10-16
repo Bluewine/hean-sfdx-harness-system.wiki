@@ -26,6 +26,8 @@ Run: `/hean-harness:org-roles [status|review|set <alias> ...|remove <alias>]`
 
 Installs hean-harness on this machine and in the current repository: rules, memories, agents, the status line, the `claude` shell alias, the task tools, the Opus advisor and auto-update. It shows a dry run and asks before changing anything, and records every change so `uninstall` can reverse it. Run it again after a plugin update to refresh the installed copies.
 
+The Salesforce rules and memories install only when the repository root has `sfdx-project.json`. Elsewhere, setup installs only the general rules and memories and says what it skipped, so a session there spends no tokens on content it will never use. Running setup again in a repository without `sfdx-project.json` removes Salesforce rules and memories an earlier run installed, and keeps your own files.
+
 Run: `/hean-harness:setup`
 
 #### Status line
@@ -33,7 +35,7 @@ Run: `/hean-harness:setup`
 Setup adds a three-line status line:
 
 - **Line 1:** folder, branch, default org, context used and the session name.
-- **Line 2:** your commit preference and the project's saved orgs, in pipeline order.
+- **Line 2:** your commit preference and the project's saved orgs, in pipeline order. Each org shows 🔓 when agents may deploy to it and 🔒 when not.
 - **Line 3:** model, effort, the session's token count and its estimated cost.
 
 #### Naming answer
@@ -56,7 +58,7 @@ Run: `/hean-harness:commit-format on|off|status`
 
 ### create-pr
 
-Opens a GitHub PR on any base branch. It finds the Linear stories on the branch, writes the change bullets and the deployment steps, can add screenshots, and shows you the body before submitting. Nothing is sent until you type `yes`. Deployment PRs, hotfix PRs and the version PR are opened by `env-release-pr`, `uat-hotfix` and `version-bump` instead.
+Opens a GitHub PR on any base branch. It finds the Linear stories on the branch, writes the change bullets and the deployment steps, can add screenshots, and shows you the body before submitting. Nothing is sent until you type `yes`. Deployment PRs, hotfix PRs and the version PR are opened by `env-release-pr`, `hotfix` and `version-bump` instead.
 
 Run: ask to open a PR.
 
@@ -122,25 +124,34 @@ Run: ask to update a PR.
 
 ## CI/CD
 
-### jenkins-pre-post-deploy
+### hotfix
 
-Runs the Jenkins `pre` and `post` deploy phases against the connected org, skipping the main deploy. Use it to test a pre or post only change, such as a flow deprecation, without pushing a commit. It asks once, then runs unattended.
+Drives a hotfix from start to finish across its four phases: branch setup, implementation, UAT promotion and back-merge. Each time you run it, it works out the current phase from git, does only that phase, and stops at the next approval. Running it counts as asking for the commits its steps make. A hotfix may reuse its story's work ID.
 
-Run: ask to run the Jenkins pre and post deploy.
+Run: `/hean-harness:hotfix [uat|prod] <WORK-ID>`
 
-### uat-hotfix
+#### Hotfix type
 
-Drives a UAT hotfix from start to finish across its four phases: branch setup, implementation, UAT promotion and back-merge. Each time you run it, it works out the current phase from git, does only that phase, and stops at the next approval. Running it counts as asking for the commits its steps make.
+Every run first shows the `package.json` version on `master`, `release` and `integration`, and decides the type from them:
 
-Run: ask for a UAT hotfix, with the work item ID.
+- **`release` ahead of `master`:** a UAT-only hotfix, with no version bump.
+- **`release` equal to `master`:** a UAT + Production hotfix. The version goes up by one on the hotfix branch (from `release`) and on the back-merge (from `integration`).
+
+A `prod` request while `release` is ahead is refused, because `release` holds changes not yet approved and signed off. A `uat` request while the two are equal is refused too.
 
 #### PR titles
 
 Each of the three hotfix PRs gets its own title:
 
 - **Into the hotfix branch:** `@{work ID}: ` plus the Linear title, with any `[Hotfix]` tag removed.
-- **Into `release`:** `@{work ID}: [Hotfix] ` plus the Linear title. When the Linear title already has the `[Hotfix]` tag, it is used as it is.
+- **Into `release`:** `@{work ID}: [Hotfix] ` plus the Linear title, with the tag moved to the front.
 - **Back-merge into `integration`:** `@{work ID}: Backmerge`.
+
+### jenkins-pre-post-deploy
+
+Runs the Jenkins `pre` and `post` deploy phases against the connected org, skipping the main deploy. Use it to test a pre or post only change, such as a flow deprecation, without pushing a commit. It asks once, then runs unattended.
+
+Run: ask to run the Jenkins pre and post deploy.
 
 ### version-bump
 

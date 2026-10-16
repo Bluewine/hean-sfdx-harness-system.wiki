@@ -1,6 +1,6 @@
 # Domain Conventions
 
-Setup installs these 20 Salesforce rules into the repository where it runs, not into `~/.claude/rules/`. Claude follows them when it writes Apex, LWC or Flow, or plans and commits work. A 21st project rule, `implementation-coverage.md`, is on [[Global Rules]].
+Setup installs these 20 project rules into the repository where it runs, not into `~/.claude/rules/`. Claude follows them when it writes Apex, LWC or Flow, or plans and commits work. Setup installs them only in a Salesforce project, one with `sfdx-project.json` at its root. Elsewhere it installs only `commit-message-format.md` and `linear-story-resolution.md`. A 21st project rule, `implementation-coverage.md`, is on [[Global Rules]].
 
 ## Apex
 
