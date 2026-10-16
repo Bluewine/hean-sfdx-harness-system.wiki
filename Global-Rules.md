@@ -21,7 +21,7 @@ When Claude hands work to an agent, it gives the goal and the files or classes a
 
 ### agent-writing-style.md
 
-The required structure for agent files in `.claude/agents/`: frontmatter order, model choice, the section layout, and the rule that every agent refuses work outside its stated role.
+The required structure for agent files in `.claude/agents/`: frontmatter order, model choice, the section layout, and the rule that every agent refuses work outside its stated role. An agent names the skills it uses in its steps, never in a `skills:` field, so a skill loads only when its step runs.
 
 ### claude-md-authoring.md
 
@@ -49,7 +49,7 @@ Commit messages and PR descriptions never carry a line naming Claude, the model 
 
 ### skill-frontmatter-description-style.md
 
-How to write the `description:` of a skill: one sentence of 20 to 45 words in one of two set forms. The description is all Claude sees before choosing a skill, so a vague one makes the wrong skill run.
+How to write a skill's frontmatter. `description:` says what the skill does, in one sentence of 20 to 45 words in one of two set forms. `when_to_use:` says when to use it, with the phrases a user would type. These two fields are all Claude sees before choosing a skill, so vague ones make the wrong skill run.
 
 ### task-list.md
 

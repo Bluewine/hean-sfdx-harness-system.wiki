@@ -102,6 +102,12 @@ Creates a `work-{ISSUE-ID}` branch from the latest `integration`, given a Linear
 
 Run: ask to start a Linear issue, with its link or ID.
 
+### merge-pr
+
+Merges an approved PR with a merge commit whose subject starts with the work ID from the PR title, for example `@ABC-123: Merge pull request #684 from org/work-ABC-123`. GitHub has no setting for a custom merge commit message, so this skill builds it. The PR must be open, not a draft, and approved. When the title has no work ID, it asks for one. Running it with a PR URL is the request to merge, so it does not ask for confirmation.
+
+Run: `/hean-harness:merge-pr <PR URL>`
+
 ### start-implementation
 
 Applies your saved implementation preference before the first change, and asks the two implementation questions only when nothing is saved. In an SFDX repository it also asks for the naming answer when none is saved.
