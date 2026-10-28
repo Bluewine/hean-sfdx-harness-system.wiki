@@ -14,6 +14,8 @@ The agent measures coverage with the plugin's `scripts/apex-coverage.mjs`, so yo
 
 Implements Salesforce changes: Apex, LWC, Flow and other metadata. It reads the project's conventions and the existing code first, makes the smallest change that works, and does not report a task done until the tests pass and every class and component it touched is at 100% coverage. After 3 failed attempts at the same problem, it stops and reports what it tried.
 
+The Salesforce conventions and the 100% coverage target apply to code under `force-app/`. A runbook Apex class for a pre-deploy or post-deploy stage follows `runbook-deployment-steps.md` instead and gets no test class. When such a class starts asynchronous work, the agent stops and asks how to proceed.
+
 ### lwc-tester
 
 Writes Jest tests that bring LWC components to 100% coverage of statements, branches, functions and lines. Every test checks real behaviour. It never uses a test that proves nothing or a comment that hides a line from coverage. A line it cannot reach is reported with the code change that would make it testable.

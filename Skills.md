@@ -153,6 +153,12 @@ Runs the Jenkins `pre` and `post` deploy phases against the connected org, skipp
 
 Run: ask to run the Jenkins pre and post deploy.
 
+### site-publish
+
+Adds the publish line for an Experience Cloud site to `runbooks/post-deploy/sf/commands.txt`, so the Jenkins post-deploy stage republishes the site and nobody has to publish it by hand. It takes the site name from your request, uses the repository's only site when you name none, and asks when there are several. It never adds a site twice, removes empty lines between commands because Jenkins stops reading at the first one, and never publishes against an org itself.
+
+Run: `/hean-harness:site-publish [site name]`, or ask to add the site publish step.
+
 ### version-bump
 
 Housekeeping on `integration` after a UAT deployment PR merges. It raises the `package.json` version by one, deletes spent runbook items except the ones you keep, and opens the version PR. It lists everything it will delete and asks before deleting. Running it counts as asking for the commits its steps make.
