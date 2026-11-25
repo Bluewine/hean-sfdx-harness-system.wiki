@@ -6,12 +6,18 @@ Each rule is guidance Claude reads at session start. No hook checks it, except w
 
 ## Reply style
 
-How Claude shapes its replies is set by the system prompt that the `claude` alias loads, not by a rule file. Two parts matter most:
+How Claude writes replies, asks questions and checks facts is set by `~/.claude/hean-harness/global-system-prompt.md`, not by a rule file. Setup copies that file and imports it from the first line of `~/.claude/CLAUDE.md`, so every session gets it, with or without the `claude` alias. The parts that matter most:
 
-- **Names:** Claude names every class, flow, field, file, skill or command by its exact identifier in backticks, so you always know which one is meant.
+- **Names:** Claude names every class, flow, field, file, skill or command by its exact identifier in backticks, so you always know which one is meant. A field always carries its object, such as `Location.Operating_Hours__c`.
 - **Files to open:** a file Claude wants you to open is given as a link.
+- **Questions:** Claude describes the situation before a question, asks one decision per question and at most three questions per message, and never asks what it can look up or what you already answered.
+- **Checking before asking:** before calling an org's state unknown, Claude searches the git history of the branch that deploys to that org, the code that created the records, the other orgs and what you already said. A file missing from a branch today does not prove the component is gone from the org, because deleting a file deletes nothing in the org.
+- **Challenges:** when you question a claim, Claude checks it again with a tool before replying.
+- **Your decisions:** when Claude records a decision, it quotes your words and marks its own readings as its own call.
+- **Tests:** a test runs until it answers its question; one stopped early is reported as "not answered".
+- **Skills inside a task:** when a skill says to stop, it ends that skill, not your task; Claude goes on with the task's remaining steps.
 
-Setup also adds a short block to `~/.claude/CLAUDE.md`, so a session started without the alias still follows the key rules.
+The `~/.claude/CLAUDE.md` block also repeats the key rules, in case the import cannot load. Run `/hean-harness:setup` after a plugin update to get the current text.
 
 ## Rules
 
@@ -37,7 +43,7 @@ Every search starts from the project root and covers the whole repository. Befor
 
 ### implementation-commits.md
 
-Asks the two implementation questions once per machine (subagent-driven or main session; commit per task or no commits) and says what each answer means. The answers apply only inside an implementation run started by `/hean-harness:start-implementation`. With "no commits", tasks are still committed during the run, and `finish-implementation` undoes those commits at the end so you review the result. Outside a run, Claude commits whenever you ask, in any words. The `commit-approval-gate.mjs` hook refuses push and hard reset during a "no commits" run (see [[Hooks]]).
+Asks the two implementation questions once per machine (subagent-driven or main session; commit per task or no commits) and says what each answer means. The answers apply only inside an implementation run started by `/hean-harness:start-implementation`. With "no commits", tasks are still committed during the run, and `finish-implementation` undoes those commits at the end so you review the result. Outside a run, Claude commits whenever you ask, in any words. The `commit-approval-gate.mjs` hook refuses push and hard reset in every repository with an open "no commits" run (see [[Hooks]]).
 
 ### no-body-separators-or-trailing-blanks.md
 
@@ -57,10 +63,10 @@ Any work with two or more steps gets a task list, one task per step, each marked
 
 ### writing-style-meta-files.md
 
-Rules, skills and agents are written as direct, checkable instructions in bullets or numbered steps, with no filler or hedging.
+Rules, skills and agents are written as direct, checkable instructions in bullets or numbered steps, with no filler or hedging. A skill's success path ends with what it reports and that it is done, never with "stop", so a calling session does not end its own task.
 
 ## Project rule
 
 ### implementation-coverage.md
 
-A project rule, installed only in the Salesforce repository where setup runs. When an implementation changes Apex or LWC, Claude runs `/hean-harness:test-changed` before finishing and keeps adding tests until every touched file is at 100% coverage. A line no test can reach is reported with the reason and the code change that would make it testable. Claude does not finish until you accept any remaining gaps.
+A project rule, installed only in the Salesforce repository where setup runs. When an implementation changes Apex or LWC, Claude runs `/hean-harness:test-changed` before finishing and keeps adding tests until every touched file is at 100% coverage. To reach a line no test can reach as written, Claude refactors the class or component it touched, for example by extracting a method or injecting a dependency, as long as behaviour, output, the signatures callers use and performance stay the same. These refactors need no approval and are listed in the report. A line no test reaches even after such a refactor is reported with the reason and the code change that would make it testable. Claude does not finish until you accept any remaining gaps.

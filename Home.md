@@ -8,7 +8,7 @@ Each page gives every component a short description: what it does, when it appli
 
 - [[Skills]]: every skill, grouped by Setup, Development lifecycle and CI/CD.
 - [[Agents]]: the four subagents (`apex-tester`, `developer`, `lwc-tester`, `sfdx-deployer`).
-- [[Hooks]]: the 13 hooks that run on their own, grouped by when they run, and the mod that counts tokens for the status line.
+- [[Hooks]]: the 20 hooks that run on their own, grouped by when they run, and the mod that counts tokens and draws the org strip for the status line.
 - [[Global Rules]]: the 11 rules that apply in every project on the machine, plus the project rule `implementation-coverage.md`.
-- [[Domain Conventions]]: the 20 Salesforce rules for Apex, LWC, Flow and process.
+- [[Domain Conventions]]: the 19 Salesforce rules for Apex, LWC, Flow and process.
 - [[Memories]]: what memories are and where they live.

@@ -1,12 +1,12 @@
 # Hooks
 
-Hooks run on their own, at session start and end or before and after Claude's tool calls. You never call one. A hook that refuses a command says why and what to do next. There are 13 hooks, plus one mod that counts tokens for the status line.
+Hooks run on their own, at session start and end or before and after Claude's tool calls. You never call one. A hook that refuses a command says why and what to do next. There are 20 hooks, plus one mod that counts tokens and draws the org strip for the status line.
 
 ## Session start and end
 
 ### check-installed.mjs
 
-At session start, says when hean-harness is not installed, when the `claude` alias that loads its rules is missing, or when the status line needs `/hean-harness:setup` again. It only prints a message and never stops the session.
+At session start, says when hean-harness is not installed, when setup is older than the plugin, when the `claude` alias is missing, or when the status line needs `/hean-harness:setup` again. It only prints a message and never stops the session.
 
 ### worktree-share.mjs
 
@@ -28,11 +28,27 @@ When the commit format is on for the repository, refuses a commit subject that d
 
 ### manifest-commit-check.mjs
 
-In an SFDX repository, refuses a commit on a story branch when `.claude/manifest/<WORK-ID>.xml` does not list what the commit records. The refusal prints one command that updates and stages the manifest. Run that command on its own, then commit again. Commits typed in a terminal get the same check from the `pre-commit` hook setup installs.
+In an SFDX repository, refuses a commit on a story branch when `.claude/manifest/<WORK-ID>.xml` does not list what the commit records. The refusal prints one command that updates and stages the manifest. Run that command on its own, then commit again.
 
 ### runbook-stage-gate.mjs
 
 Refuses a commit that adds a runbook or destructive-changes file to a pre or post deploy folder whose step the repository's `deploy.yml` does not list. Jenkins would never deploy that file. Move it to a stage that runs its step, or add the step after checking with the team.
+
+### flow-collection-filter-gate.mjs
+
+In an SFDX repository, refuses a commit that records a Flow Collection Filter condition whose left side is not the current item or one of its fields. Such a condition deploys and runs, but Flow Builder shows it as invalid. The refusal names the flow and the element, and says to write the condition as a formula instead.
+
+### flow-feature-toggle-gate.mjs
+
+Refuses a commit that adds a Get Records read of `Feature_Toggle__mdt` or `Child_Feature_Toggle__mdt` to a flow that is not record-triggered before-save. Those flows read toggles with the `FeatureToggleInvocableAction` Apex action. A before-save flow cannot call actions, so it may keep one Get Records per toggle type. The hook refuses only when your development org has the toggle package, and remembers the org's answer for 7 days.
+
+### flow-before-save-update-gate.mjs
+
+Refuses a commit when a record-triggered before-save flow it adds or changes has an Update Records element on the triggering record, even one the flow already had. Set the fields on `$Record` with an Assignment element instead; Salesforce saves them without an Update Records element. Flows the commit does not touch are not checked, and deleting a flow is allowed.
+
+### apex-class-header-gate.mjs
+
+On a branch with a work ID, refuses a commit when a new Apex class under `force-app/` has a class comment that does not end with `@since <date> <WORK-ID>`, or when an edited class has no `@changes <date> <WORK-ID>: <what changed>` line for the story. A class keeps at most 5 `@changes` lines, and the oldest is deleted.
 
 ### org-write-gate.mjs
 
@@ -44,7 +60,7 @@ During an implementation run started with "no commits", refuses `git push` and `
 
 ### git-identity-guard.mjs
 
-In a repository that signs commits with GPG, refuses a `user.email` change or a push that would leave commits unverified on GitHub, and explains how to fix the commits.
+In a repository that signs commits with GPG, refuses a `user.email` change or a push that would leave commits unverified on GitHub, and explains how to fix the commits. For a push that names no branch, it checks the branches git is set to send, not only the current branch.
 
 ### naming-check.mjs
 
@@ -54,7 +70,11 @@ Refuses a new Apex class or Lightning Web Component whose name does not match th
 
 ### runbook-compile-check.mjs
 
-Compiles each runbook Apex script, without running it, at the older API version Jenkins uses, and tells Claude straight away when it fails. It also refuses a commit of a script whose current content has not compiled.
+Compiles each runbook Apex script, without running it, at the older API version Jenkins uses, and tells Claude straight away when it fails. When the script uses an Apex class from the same stage's `metaData/classes/` folder, it first deploys that class to your development org, as Jenkins does, then compiles again. It also refuses a commit of a script whose current content has not compiled.
+
+### lwc-code-analyzer-check.mjs
+
+In an SFDX repository, runs the Salesforce code analyzer on every LWC or Aura JavaScript, HTML or CSS file under `force-app/` that Claude writes, with the same rules as the CI pipeline. Claude fixes each finding at Moderate or higher straight away, without asking. Findings the file already had are fixed too, but only with changes that keep the code's behaviour the same, and Claude lists them for you. Before Claude runs `git commit` or `git push`, the hook refuses while a file in it still has a finding or could not be checked; commits and pushes typed in a terminal are not checked.
 
 ## Your answers
 
@@ -66,4 +86,12 @@ Saves your answers to the implementation questions and starts the implementation
 
 ### statusline-meter.mjs
 
-Counts the session's tokens, subagents included, and saves the totals for line 3 of the status line. It needs Claude Code 2.1.287 or later.
+Counts the session's tokens, subagents included, and saves the totals for line 3 of the status line. It also draws the org strip above the prompt: type `9` into an empty prompt, or press `[9] orgs`, to see every saved org, and `[9] hide orgs` closes it. It needs Claude Code 2.1.287 or later.
+
+## Commits typed in a terminal
+
+In an SFDX repository whose `.githooks/` folder git does not track, the git `pre-commit` hook that setup installs runs seven checks for commits typed in a terminal or an IDE: the per-story manifest, Collection Filter conditions, feature toggle reads, before-save updates of the triggering record, Apex class headers, flow description history, and feature flag delivery. Claude Code runs the last two through `flow-description-history-gate.mjs` and `flow-feature-flag-delivery-gate.mjs`.
+
+The flow description history check refuses a commit that edits or removes description text a flow already had. The feature flag delivery check works only when your development org has the feature toggle package. It refuses a commit that adds a flow that reads no child feature toggle. It also refuses a new Active flow or a new active child toggle that `sfdx-project.json` does not list for deactivated delivery.
+
+Run setup again after a plugin update so it runs the current checks.

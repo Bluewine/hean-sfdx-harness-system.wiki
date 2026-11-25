@@ -34,9 +34,11 @@ Run: `/hean-harness:setup`
 
 Setup adds a three-line status line:
 
-- **Line 1:** folder, branch, default org, context used and the session name.
-- **Line 2:** your commit preference and the project's saved orgs, in pipeline order. Each org shows 🔓 when agents may deploy to it and 🔒 when not.
-- **Line 3:** model, effort, the session's token count and its estimated cost.
+- **Line 1:** the folder, starting at the project's root folder name, then the branch, the default org, the context used and the current turn's tokens.
+- **Line 2:** your commit preference, the orgs agents may deploy to (🔓), and how many other saved orgs are connected.
+- **Line 3:** the session name, model, effort, the session's token count and its estimated cost.
+
+Above the prompt, the `[9] orgs` button opens the full list of saved orgs, one row each. Type `9` into an empty prompt to open or close it.
 
 #### Naming answer
 
@@ -72,19 +74,21 @@ Run: ask to deprecate or rebuild a flow.
 
 Opens or updates a deployment PR between the long-lived branches: UAT (`integration` → `release`) or Production (`release` → `master`). The body lists one row per Linear story with its subject, assignee and sprint, plus the runlist link. Stories a hotfix already deployed are named in the closing report.
 
+Each deployment has a Linear release issue. The PR body ends with `Resolves <release ID>`, so Linear links the PR to it. The skill reads the runlist link and, for a new PR, the deployment date from that issue, and asks only for what it cannot find.
+
 If the request does not say UAT or Production, the skill asks. It assigns nobody unless you name people. Nothing is submitted until you type `yes`.
 
-Run: `/hean-harness:env-release-pr [uat|prod] [PR number] [--assignee <login>] [--reviewer <login>]`
+Run: `/hean-harness:env-release-pr [uat|prod] [PR number] [--work-id <release ID>] [--runlist <link>] [--assignee <login>] [--reviewer <login>]`
 
 ### finish-implementation
 
-Ends an implementation run. For a run started with "no commits", in either dev mode, it undoes the per-task commits so every change is left uncommitted for your review.
+Ends the implementation run in every repository the session started one in. For a run started with "no commits", in either dev mode, it undoes each repository's per-task commits back to that run's first commit, so every change is left uncommitted for your review, and reports per repository.
 
 Run: `/hean-harness:finish-implementation`, after the last task.
 
 ### flow-description-comment
 
-Keeps each Flow's description change log current. When you commit a changed Flow, a hook stops the commit, this skill adds or sharpens the newest dated entry, and the commit runs again. You never run it yourself.
+Keeps each Flow's description change log current. When you commit a changed Flow, a hook stops the commit, this skill adds a new dated entry naming the work ID on top, and the commit runs again. Entries already committed are never changed; only the newest entry, when this branch added it, may be rewritten. You never run it yourself.
 
 ### flow-trigger-order
 
@@ -94,9 +98,9 @@ Run: `/hean-harness:flow-trigger-order [ObjectApiName] [--flow FlowApiName]`
 
 ### flow-version-cleanup
 
-Finds every flow in an org that has reached the 50-version limit and deletes its oldest inactive versions (5 by default). The active version is never deleted. Before asking anything, it shows a table of the flows at the limit and the versions it will delete, and shows the table again next to the delete option, so you see the list where you choose. It asks once before deleting.
+Finds every flow in an org that has reached the 50-version limit, or that has at least the number of versions you name with `--flows-with`. From each one it deletes the oldest inactive versions: 5 by default, the number you give with `--delete-oldest`, or all but the newest ones you keep with `--keep-recent`. `--keep-recent` works only together with `--flows-with`, so it never applies to every flow. The active version is never deleted. You can give the numbers in plain words, such as "for flows with 30 or more versions keep the latest 15"; when a number could mean either deleting or keeping, the skill asks. Before asking anything, it shows a table of the flows at the limit and the versions it will delete, and shows the table again next to the delete option, so you see the list where you choose. It asks once before deleting.
 
-Run: `/hean-harness:flow-version-cleanup [org alias] [--count <N>]`
+Run: `/hean-harness:flow-version-cleanup [org alias] [--flows-with <N>] [--delete-oldest <N> | --keep-recent <N>]`
 
 ### linear-start-issue
 
@@ -106,13 +110,13 @@ Run: ask to start a Linear issue, with its link or ID.
 
 ### merge-pr
 
-Merges an approved PR with a merge commit whose subject starts with the work ID from the PR title, for example `@ABC-123: Merge pull request #684 from org/work-ABC-123`. GitHub has no setting for a custom merge commit message, so this skill builds it. The PR must be open, not a draft, and approved. When the title has no work ID, it asks for one. Running it with a PR URL is the request to merge, so it does not ask for confirmation.
+Merges an approved PR with a merge commit whose subject starts with the work ID from the PR title, for example `@ABC-123: Merge pull request #684 from org/work-ABC-123`. GitHub has no setting for a custom merge commit message, so this skill builds it. The PR must be open, not a draft, and approved. When the title has no work ID, it asks for one. Running it with a PR URL is the request to merge, so it does not ask for confirmation. After a merge into `integration`, it goes on to update the open UAT release PR with `env-release-pr`.
 
 Run: `/hean-harness:merge-pr <PR URL>`
 
 ### start-implementation
 
-Applies your saved implementation preference before the first change, and asks the two implementation questions only when nothing is saved. In an SFDX repository it also asks for the naming answer when none is saved.
+Applies your saved implementation preference before the first change, and asks the two implementation questions only when nothing is saved. A run is recorded per repository: starting one in a second repository keeps the first repository's run. In an SFDX repository it also asks for the naming answer when none is saved.
 
 Run: `/hean-harness:start-implementation`
 
