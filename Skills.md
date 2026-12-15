@@ -52,6 +52,12 @@ Run: `/hean-harness:uninstall`
 
 ## Development lifecycle
 
+### branch-compliance
+
+Checks a branch, and its uncommitted changes when it is checked out, against every rule the plugin's commit hooks enforce: the per-story manifest, naming, Apex class headers, the flow checks, runbook stages, inline Apex queries and `SeeAllData`. It lists each rule the branch breaks. Commits made before a hook existed, on a machine without the plugin, or with `--no-verify` are caught here. The `sfdx-project-reviewer` agent runs it.
+
+Run: ask whether the branch is compliant, or to check the branch against the hooks.
+
 ### commit-format
 
 Turns the `@WORK-ID: Summary` commit subject requirement on or off for the current repository. Setup asks about it once; this skill changes the answer later.
@@ -66,7 +72,11 @@ Run: ask to open a PR.
 
 ### deprecate-flow
 
-Retires or rebuilds a Flow through the Jenkins pre and post deploy manifests. It deactivates the flow, removes its source and lists every version for deletion. Version deletion cannot be undone, so it asks for confirmation before writing anything.
+Retires or rebuilds a Flow through the Jenkins pre and post deploy manifests. Both deactivate the flow and stage an Obsolete copy of it in `runbooks/pre-deploy/metaData/flows/`. A deprecation removes the source from `force-app` and deletes every version after the main deploy. A rebuild deletes every version before the main deploy and keeps the source, so the main deploy recreates the flow.
+
+The version list runs down to 1 from a top above the highest version in the connected org and every org saved with `org-roles`. That top is at least 80, or 120 once any org reaches version 80, and always 25 above the highest. You can name a higher top, never a lower one.
+
+Before the confirmation step, it stops when the copy names a component the release deletes or a field or object the branch adds. Version deletion cannot be undone, so it asks for confirmation before writing anything.
 
 Run: ask to deprecate or rebuild a flow.
 
@@ -153,7 +163,7 @@ Each of the three hotfix PRs gets its own title:
 
 ### jenkins-pre-post-deploy
 
-Runs the Jenkins `pre` and `post` deploy phases against the connected org, skipping the main deploy. Use it to test a pre or post only change, such as a flow deprecation, without pushing a commit. It asks once, then runs unattended.
+Runs the Jenkins `pre` and `post` deploy phases against the connected org, skipping the main deploy. Use it to test a pre or post only change, such as a flow deprecation, without pushing a commit. Each phase runs only the steps the repository's `deploy.yml` lists, or `runlist.yaml` when there is no `deploy.yml`, and the summary marks the other steps "not in <file>". The plugin ships the runner, so the project needs no script of its own. It asks once, then runs unattended.
 
 Run: ask to run the Jenkins pre and post deploy.
 

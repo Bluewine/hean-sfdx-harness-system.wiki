@@ -32,7 +32,7 @@ In an SFDX repository, refuses a commit on a story branch when `.claude/manifest
 
 ### runbook-stage-gate.mjs
 
-Refuses a commit that adds a runbook or destructive-changes file to a pre or post deploy folder whose step the repository's `deploy.yml` does not list. Jenkins would never deploy that file. Move it to a stage that runs its step, or add the step after checking with the team.
+Refuses a commit that adds a runbook or destructive-changes file to a pre or post deploy folder whose step the repository's pipeline file does not list. Jenkins would never deploy that file. The pipeline file is `deploy.yml`, or `runlist.yaml` when there is no `deploy.yml`. When the steps live in another file, save its path with the plugin's `pipeline-file.mjs` script, or save `none` when the project has no pipeline file. Move it to a stage that runs its step, or add the step after checking with the team.
 
 ### flow-collection-filter-gate.mjs
 
@@ -52,11 +52,19 @@ On a branch with a work ID, refuses a commit when a new Apex class under `force-
 
 ### org-write-gate.mjs
 
-Refuses any Salesforce CLI command, or the Jenkins pre and post deploy script, that writes to an org not saved as a deploy target. Queries, retrieves, test runs and validate-only deploys are not checked. Save org roles with the `org-roles` skill.
+Refuses any Salesforce CLI command, or a Jenkins pre and post deploy runner (the plugin's own or a project's script), that writes to an org not saved as a deploy target. Queries, retrieves, test runs and validate-only deploys are not checked. Save org roles with the `org-roles` skill.
 
 ### commit-approval-gate.mjs
 
 During an implementation run started with "no commits", refuses `git push` and `git reset --hard` until `finish-implementation` has run, so the run's per-task commits are not pushed or lost before you review them. It never refuses a commit, and outside a run it refuses nothing.
+
+### apex-inline-query-gate.mjs
+
+In a project that uses the SFCORE repository pattern, refuses a commit that adds an inline query to an Apex class: SOQL or SOSL in square brackets, `Database.query` and similar calls, `Search.query` or `Search.find`. Every query goes through `SFCORE_IRepository` instead. Only lines the branch adds are checked, so a class with older inline queries can still be edited. `SFCORE_*` classes, test classes and runbook files are not checked.
+
+### apex-see-all-data-gate.mjs
+
+Refuses a commit that records an Apex test class using `SeeAllData=true`, unless you approved that class. Claude asks you in a question headed "SeeAllData", and your "Approve" click is saved for that class in `.claude/hean-harness.json`. `SFCORE_*` classes and runbook files are not checked.
 
 ### git-identity-guard.mjs
 
@@ -90,8 +98,8 @@ Counts the session's tokens, subagents included, and saves the totals for line 3
 
 ## Commits typed in a terminal
 
-In an SFDX repository whose `.githooks/` folder git does not track, the git `pre-commit` hook that setup installs runs seven checks for commits typed in a terminal or an IDE: the per-story manifest, Collection Filter conditions, feature toggle reads, before-save updates of the triggering record, Apex class headers, flow description history, and feature flag delivery. Claude Code runs the last two through `flow-description-history-gate.mjs` and `flow-feature-flag-delivery-gate.mjs`.
+In an SFDX repository whose `.githooks/` folder git does not track, the git `pre-commit` hook that setup installs runs nine checks for commits typed in a terminal or an IDE: the per-story manifest, Collection Filter conditions, feature toggle reads, before-save updates of the triggering record, Apex class headers, inline Apex queries, `SeeAllData` in test classes, flow description history, and feature flag delivery. Claude Code runs the last two through `flow-description-history-gate.mjs` and `flow-feature-flag-delivery-gate.mjs`.
 
-The flow description history check refuses a commit that edits or removes description text a flow already had. The feature flag delivery check works only when your development org has the feature toggle package. It refuses a commit that adds a flow that reads no child feature toggle. It also refuses a new Active flow or a new active child toggle that `sfdx-project.json` does not list for deactivated delivery.
+The flow description history check refuses a commit that edits or removes description text a flow already had. The feature flag delivery check works only when your development org has the feature toggle package. It refuses a commit that adds a flow that reads no child feature toggle. It also refuses a new Active flow or a new active child toggle that `sfdx-project.json` does not list for deactivated delivery. It refuses a commit that chains a new block of automation into an existing record-triggered flow without a child toggle gate. When the check cannot tell whether added flow elements are a new block or an extension of an existing one, the refusal names the command that records an "extension" answer for that exact staged content.
 
 Run setup again after a plugin update so it runs the current checks.

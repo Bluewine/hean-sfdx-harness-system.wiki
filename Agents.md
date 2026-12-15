@@ -1,6 +1,6 @@
 # Agents
 
-hean-harness ships four subagents. Claude sends work to one when you ask for it by name, and `/hean-harness:test-changed` starts the two test agents on its own. `developer`, `lwc-tester` and `sfdx-deployer` keep their memories in `.claude/agent-memory/<agent-name>/` in the repository.
+hean-harness ships five subagents. Claude sends work to one when you ask for it by name, and `/hean-harness:test-changed` starts the two test agents on its own. `developer`, `lwc-tester` and `sfdx-deployer` keep their memories in `.claude/agent-memory/<agent-name>/` in the repository.
 
 ### apex-tester
 
@@ -21,6 +21,10 @@ To reach a line no test can reach as written, it refactors the class or componen
 ### lwc-tester
 
 Writes Jest tests that bring LWC components to 100% coverage of statements, branches, functions and lines. Every test checks real behaviour. It never uses a test that proves nothing or a comment that hides a line from coverage. To reach a line no test can reach as written, it refactors the component without changing its behaviour, output, `@api` properties or performance, for example by moving a helper to its own module, and lists the refactor in its report. A line it still cannot reach is reported with the code change that would make it testable. Like `developer`, it fixes every code analyzer finding a hook reports and lists the ones the file already had.
+
+### sfdx-project-reviewer
+
+Reviews a branch or a pull request against the rules the plugin's commit hooks enforce. It runs the `branch-compliance` skill and turns each finding into one short sentence that names the file or component. It reads only and changes nothing.
 
 ### sfdx-deployer
 
